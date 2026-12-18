@@ -1,0 +1,19 @@
+# 海岛打水漂 · v60
+
+Cut from v59. `docs/index.html` stays on v35 until a version is chosen for it. No new gameplay. Walking and exploring stay inside 30–40° down. Aiming on the tee and watching the stone stay behind the boy, low, about 5–12° down, looking forward across the sea. Do not put the throw eye back inside the 30–40° walk clamp. The grounding core stays frozen unless a new route says otherwise: v59's full route is `in_1cm=100.0`, `skate_max_cm=0.00`, `walk_skate_cm=0.00`.
+
+“耐玩度要达到3A制作水准，操作细节和画面要细到离谱。新的版本做完要把这个要求放到下一个版本的要求中。直到达到这个水准。”
+
+“打水漂的游戏制作标准我给你一个参考对象。要做到怪物猎人的游戏水准。塞尔达传说旷野之息的流畅度。”
+
+v59 did not reach either reference. SwiftShader at 390×844 still presents a frame in about 133 ms p50 and 145 ms p95, with a max near 149 ms. The highest logged primitive count on this build was 89,724. The meadow camera peaked at 83,600. Both are under 93,000. The sea and the ground stay on the full shader. That is the starting point, not the bar.
+
+## Do this next
+
+1. Read the frame on a real iPhone, with 帧时间. SwiftShader is not that phone. The right rail is placed from the live viewport (`x = viewport.x - 136`). On this machine a 390×844 page reported `HUD_VP 390 844` and the rail at x=254. An 844×390 page reported `HUD_VP 1826 844` and the rail at x=1690. A 430×932 window still reported `HUD_VP 390 845`. Confirm on the phone that 观景 through 帧时间 hug the right edge in portrait and in landscape, and that the hint pill is gone after a tap on 打水漂 or 半蹲.
+2. Walk the pier on that phone with the left joystick: all four tee corners and back down the walkway to z=−16, standing and crouching. v59's touch drag on this machine landed inside 0.5 m of each corner in portrait and in landscape. Both walkway stops were `(0.19, −16.38)`, 0.38 m from z=−16, deck `y=0.78`, skate 0.00, walk camera at 35° on the landscape pass. The route maximum stayed 0.00. Do not retune walk speeds.
+3. The stone step stays fixed at 1/120 s. `STONE_DET` still matches at 7 skips and 30.83 m. Live releases are inside the bands: crouch wrist y=1.31 (0.51 m above the 0.8 m deck), stand y=1.43 (0.63 m). Crouch finished at 7 skips / 31.42 m. Stand finished at 8 skips / 36.20 m. Do not retune `(10.4, 0.35)` or `(11.2, 0.45)`, and do not move phase 0.58. The left balance arm hangs, elbow about 3 cm under the shoulder (`dy=-0.03`). Do not lift that pole back up. Do not stack the spine past 60°. Do not move the bench sit.
+4. `16_chain.png` and `16_rapid.png` now show flat ellipses on the water, a short upward fan, and foam ticks, from the 8° eye. About four marks read as separate. The later bounces still tighten into a band a few dozen pixels tall near the horizon, so a player cannot yet count all seven or eight. The next water pass has to separate those far marks without standing a ring up, without a white sheet, without gray discs, without a new draw pass, and without moving the camera out of 5–12°. The pool stays the pre-warmed 36 drops and 6 crowns. Do not raise the glint past 0.07 and 0.045. Do not edit the sea shader to paint a sheet. Keep the far-sea distance fade.
+5. The throw pill is in the upper sky. On 390×844 with `?debug=1` the result rect was `(172, 68, 84×92)`, pad 12×12, between the aim panel and the rail, and the phase pills sat at y=68, clear of the debug box at y=198. The third line, gold `新纪录!`, sits inside the border. Keep that clearance in portrait and in landscape. Do not put the pill back on the hat, on the sliders, or under the debug readout.
+6. Coastal stones are flatter cobbles and low stacks, with a darker seat, not pale eggs. They are still simple shaded meshes. The pier lantern is one bollard with a warm glass head, and its collider is still radius 0.045 m. It is still a simple prop at arm's length. Deepen those two without adding prims that push the heaviest `vis_prim` to 93,000. This build already logged 89,724.
+7. Carry both sentences above into v61, unchanged, with whatever this version actually measured.
