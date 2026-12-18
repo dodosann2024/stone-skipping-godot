@@ -5,6 +5,7 @@ var ocean: AudioStreamPlayer
 var steps: Array[AudioStreamPlayer] = []
 var splash_player: AudioStreamPlayer
 var muted := false
+var _primed := false
 
 
 func _ready() -> void:
@@ -29,6 +30,25 @@ func _ready() -> void:
 func start() -> void:
 	if ocean.stream != null and not ocean.playing and not muted:
 		ocean.play()
+
+
+func prime() -> void:
+	# First play() of a step or the splash used to stall a later frame.
+	if _primed:
+		return
+	_primed = true
+	for p in steps:
+		if p.stream == null:
+			continue
+		var db := p.volume_db
+		p.volume_db = -80.0
+		p.play()
+		p.volume_db = db
+	if splash_player != null and splash_player.stream != null:
+		var db2 := splash_player.volume_db
+		splash_player.volume_db = -80.0
+		splash_player.play()
+		splash_player.volume_db = db2
 
 
 func splash() -> void:

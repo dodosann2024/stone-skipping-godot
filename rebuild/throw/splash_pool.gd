@@ -16,8 +16,8 @@ var _ki := 0
 
 func _ready() -> void:
 	var drop_mesh := SphereMesh.new()
-	drop_mesh.radius = 0.02
-	drop_mesh.height = 0.04
+	drop_mesh.radius = 0.038
+	drop_mesh.height = 0.07
 	drop_mesh.radial_segments = 6
 	drop_mesh.rings = 3
 	var crumb_mesh := SphereMesh.new()
@@ -31,15 +31,12 @@ func _ready() -> void:
 	col_mesh.height = 0.72
 	col_mesh.radial_segments = 7
 	var disc_small := CylinderMesh.new()
-	disc_small.top_radius = 0.08
-	disc_small.bottom_radius = 0.08
+	disc_small.top_radius = 0.07
+	disc_small.bottom_radius = 0.07
 	disc_small.height = 0.008
 	disc_small.radial_segments = 12
-	var disc_foam := CylinderMesh.new()
-	disc_foam.top_radius = 0.26
-	disc_foam.bottom_radius = 0.26
-	disc_foam.height = 0.01
-	disc_foam.radial_segments = 12
+	var disc_foam := _annulus(0.28, 0.46, 18)
+	var disc_inner := _annulus(0.14, 0.24, 16)
 	for i in 48:
 		_drops.append(_hide(_node(drop_mesh, Color(1, 1, 1, 1), false)))
 	for i in 24:
@@ -48,6 +45,7 @@ func _ready() -> void:
 		var disc := _hide(_node(disc_small, Color(1, 1, 1, 1), true))
 		disc.set_meta("small", disc_small)
 		disc.set_meta("foam", disc_foam)
+		disc.set_meta("inner", disc_inner)
 		_discs.append(disc)
 	for i in 3:
 		_cols.append(_hide(_node(col_mesh, Color(0.97, 0.99, 1.0, 0.85), true)))
@@ -55,7 +53,13 @@ func _ready() -> void:
 
 func flash(at: Vector3) -> void:
 	# Draw one of each mesh once at boot so the first skip does not compile them.
+	if not _discs.is_empty():
+		_discs[0].mesh = _discs[0].get_meta("foam")
+	if _discs.size() > 1:
+		_discs[1].mesh = _discs[1].get_meta("inner")
 	var nodes: Array[MeshInstance3D] = [_drops[0], _crumbs[0], _discs[0], _cols[0]]
+	if _discs.size() > 1:
+		nodes.append(_discs[1])
 	for i in nodes.size():
 		var node := nodes[i]
 		node.visible = true
@@ -65,21 +69,29 @@ func flash(at: Vector3) -> void:
 func hush() -> void:
 	for node in [_drops[0], _crumbs[0], _discs[0], _cols[0]]:
 		_hide(node)
+	if _discs.size() > 1:
+		_hide(_discs[1])
 
 
 func burst(at: Vector3, plunk: bool) -> void:
-	var n := 12
+	var n := 8 if plunk else 16
 	for i in n:
 		var drop := _take(_drops, _di)
 		_di = (_di + 1) % _drops.size()
 		var ang := TAU * float(i) / float(n)
-		var ring := 0.16 if i < 8 else 0.08
-		var rise := 2.05 if i < 8 else 2.9
-		drop.set_meta("life", 0.55)
-		drop.set_meta("born", 0.55)
-		drop.set_meta("vel", Vector3(cos(ang) * ring * 3.2, rise, sin(ang) * ring * 3.2))
+		var ring := 0.18 if i < 10 else 0.08
+		var rise := 2.2
+		var out := 3.4
+		if not plunk:
+			# A flat crown of white droplets, not a vertical splash.
+			rise = 0.85 if i < 10 else 1.7
+			out = 4.6 if i < 10 else 2.4
+			ring = 0.22 if i < 10 else 0.1
+		drop.set_meta("life", 0.5)
+		drop.set_meta("born", 0.5)
+		drop.set_meta("vel", Vector3(cos(ang) * ring * out, rise, sin(ang) * ring * out))
 		drop.set_meta("pin", false)
-		drop.global_position = at + Vector3(cos(ang) * ring, 0.12, sin(ang) * ring)
+		drop.global_position = at + Vector3(cos(ang) * ring, 0.08, sin(ang) * ring)
 	_pin(at, 0.08, Color(0.02, 0.04, 0.06, 0.7), 0.45, false)
 	if plunk:
 		var col := _take(_cols, _ci)
@@ -91,9 +103,11 @@ func burst(at: Vector3, plunk: bool) -> void:
 		_restore(col, 0.85)
 		col.global_position = at + Vector3(0, 0.36, 0)
 	else:
-		_pin(at, 0.26, Color(0.97, 0.99, 1.0, 0.62), 1.05, true)
-		var outer := _pin(at, 0.26, Color(0.93, 0.97, 1.0, 0.38), 0.9, true)
-		outer.set_meta("grow", 3.3)
+		var inner := _pin(at, 0.26, Color(1.0, 1.0, 1.0, 0.72), 0.85, true)
+		inner.mesh = inner.get_meta("inner")
+		inner.set_meta("grow", 2.4)
+		var outer := _pin(at, 0.26, Color(0.96, 0.99, 1.0, 0.55), 1.05, true)
+		outer.set_meta("grow", 4.4)
 
 
 func crumb(at: Vector3) -> void:
@@ -185,6 +199,25 @@ func _restore(node: MeshInstance3D, alpha: float) -> void:
 	var c := mat.albedo_color
 	c.a = alpha
 	mat.albedo_color = c
+
+
+func _annulus(inner_r: float, outer_r: float, seg: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in seg:
+		var a0 := TAU * float(i) / float(seg)
+		var a1 := TAU * float(i + 1) / float(seg)
+		var i0 := Vector3(cos(a0) * inner_r, 0.0, sin(a0) * inner_r)
+		var i1 := Vector3(cos(a1) * inner_r, 0.0, sin(a1) * inner_r)
+		var o0 := Vector3(cos(a0) * outer_r, 0.0, sin(a0) * outer_r)
+		var o1 := Vector3(cos(a1) * outer_r, 0.0, sin(a1) * outer_r)
+		st.add_vertex(i0)
+		st.add_vertex(o0)
+		st.add_vertex(i1)
+		st.add_vertex(i1)
+		st.add_vertex(o0)
+		st.add_vertex(o1)
+	return st.commit()
 
 
 func _node(mesh: Mesh, col: Color, alpha: bool) -> MeshInstance3D:

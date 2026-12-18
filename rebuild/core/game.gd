@@ -37,6 +37,10 @@ var _nk := -1.0
 var _stone: SkipStone
 var _warm: Node3D
 var _warm_frames := 0
+var _warm_done := false
+var _warm_groups: Array[Node3D] = []
+var _clips_warmed := false
+var _skim_on := false
 var _near_shape: SphereShape3D
 var _near_query: PhysicsShapeQueryParameters3D
 
@@ -120,6 +124,7 @@ func _world() -> void:
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The web build is what the phone runs. The lace path stays in the shader behind cheap=0.
 	water_mat.set_shader_parameter("cheap", 0.0)
+	water_mat.set_shader_parameter("skim", Vector4(0, 0, 0, 0))
 	water.position.y = 0.02
 	add_child(water)
 
@@ -203,6 +208,7 @@ func _start_gate() -> void:
 func _begin() -> void:
 	live = true
 	amb.start()
+	amb.prime()
 	if OS.has_feature("web") and hud != null and hud.sound_tip != null:
 		hud.sound_tip.visible = true
 	if dbg != null and dbg.on:
@@ -227,6 +233,9 @@ func _process(delta: float) -> void:
 		if nk != _nk:
 			gmat.set_shader_parameter("night_k", nk)
 	_nk = nk
+	# Compile the variants the gate is hiding, before the first orbit or throw.
+	if not _warm_done and rig != null and rig.cam != null:
+		_warm_step()
 	if not live:
 		return
 	player.stick = joy.value
@@ -268,6 +277,7 @@ func _process(delta: float) -> void:
 			player.boy.arm.look_on = flying
 			if flying:
 				player.boy.arm.look_point = _stone.global_position
+	_push_skim()
 	_prompts()
 	if dbg != null:
 		dbg.note(delta, player.speed > 0.12)
@@ -286,16 +296,7 @@ func _process(delta: float) -> void:
 	if dbg != null and dbg.on and Engine.get_process_frames() % 45 == 0:
 		_fade_audit()
 		_near_audit()
-	if _warm != null:
-		_warm_frames += 1
-		if _warm_frames > 2:
-			_warm.queue_free()
-			_warm = null
-			var pool := get_node_or_null("SplashPool") as SplashPool
-			if pool != null:
-				pool.hush()
-	elif _warm_frames == 0 and rig != null and rig.cam != null:
-		_warm_fade()
+	# Warmup runs above, including while the start gate is up.
 
 
 func _print_crouch_gap() -> void:
@@ -839,47 +840,170 @@ func _forget_stone(stone: SkipStone) -> void:
 		_stone = null
 
 
-func _warm_quad(root: Node3D, mat: Material, x: float) -> void:
+func _push_skim() -> void:
+	if water_mat == null:
+		return
+	var flying := _stone != null and is_instance_valid(_stone) and _stone.global_position.y < 0.55
+	if not flying:
+		if _skim_on:
+			water_mat.set_shader_parameter("skim", Vector4(0, 0, 0, 0))
+			_skim_on = false
+		return
+	var v := _stone.velocity
+	var p := _stone.global_position
+	_skim_on = true
+	water_mat.set_shader_parameter("skim", Vector4(p.x, p.z, v.x, v.z))
+
+
+func _warm_step() -> void:
+	if _warm == null:
+		_warm_build()
+	_warm_frames += 1
+	for i in _warm_groups.size():
+		_warm_groups[i].visible = i == (_warm_frames - 1)
+	if _warm_frames == 4 and not _clips_warmed:
+		_warm_clips()
+		_clips_warmed = true
+	if _warm_frames < 6:
+		return
+	_warm.queue_free()
+	_warm = null
+	_warm_groups.clear()
+	_warm_done = true
+	var pool := get_node_or_null("SplashPool") as SplashPool
+	if pool != null:
+		pool.hush()
+
+
+func _warm_build() -> void:
+	# One group per frame, so a variant compile does not stack into one hitch.
+	# The quads sit on the lens. They are a couple of centimetres across.
+	_warm = Node3D.new()
+	rig.cam.add_child(_warm)
+	_warm.position = Vector3(0, 0, -0.28)
+	var colored := _colored_card(Color(0.28, 0.46, 0.18))
+	_warm_groups.append(_warm_group_shaders(colored))
+	_warm_groups.append(_warm_group_multimesh(colored))
+	_warm_groups.append(_warm_group_standard(true))
+	_warm_groups.append(_warm_group_standard(false))
+	_warm_groups.append(_warm_group_pebble())
+	for i in _warm_groups.size():
+		_warm_groups[i].visible = i == 0
+	var pool := get_node_or_null("SplashPool") as SplashPool
+	if pool == null:
+		pool = SplashPool.new()
+		pool.name = "SplashPool"
+		add_child(pool)
+	pool.flash(rig.cam.global_position + rig.cam.global_basis * Vector3(0.0, 0.0, -0.35))
+
+
+func _warm_group_shaders(card: Mesh) -> Node3D:
+	var g := Node3D.new()
+	_warm.add_child(g)
+	var grass := ShaderMaterial.new()
+	grass.shader = load("res://shaders/grass.gdshader")
+	grass.set_shader_parameter("sway_amp", 0.04)
+	_warm_mesh(g, card, grass, -0.02)
+	var bark := ShaderMaterial.new()
+	bark.shader = load("res://shaders/bark.gdshader")
+	bark.set_shader_parameter("fade", 0.42)
+	_warm_mesh(g, card, bark, 0.02)
+	return g
+
+
+func _warm_group_multimesh(card: Mesh) -> Node3D:
+	var g := Node3D.new()
+	_warm.add_child(g)
+	var grass := ShaderMaterial.new()
+	grass.shader = load("res://shaders/grass.gdshader")
+	grass.set_shader_parameter("sway_amp", 0.04)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = card
+	mm.instance_count = 2
+	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(-0.02, 0, 0)))
+	mm.set_instance_transform(1, Transform3D(Basis.IDENTITY, Vector3(0.02, 0, 0)))
+	mm.set_instance_color(0, Color(0.9, 1.0, 0.85))
+	mm.set_instance_color(1, Color(1.0, 0.95, 0.9))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = grass
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(mi)
+	return g
+
+
+func _warm_group_standard(vertex_color: bool) -> Node3D:
+	var g := Node3D.new()
+	_warm.add_child(g)
+	var opaque := StandardMaterial3D.new()
+	opaque.vertex_color_use_as_albedo = vertex_color
+	opaque.roughness = 1.0
+	opaque.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	opaque.albedo_color = Color(0.7, 0.55, 0.3)
+	var fade := opaque.duplicate() as StandardMaterial3D
+	fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fade.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_OFF
+	fade.albedo_color = Color(0.7, 0.55, 0.3, 0.4)
+	var card := _colored_card(Color(0.8, 0.6, 0.3))
+	_warm_mesh(g, card, opaque, -0.02)
+	_warm_mesh(g, card, fade, 0.02)
+	if not vertex_color:
+		var flame := StandardMaterial3D.new()
+		flame.albedo_color = Color(1.0, 0.55, 0.12, 0.8)
+		flame.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var unshaded := StandardMaterial3D.new()
+		unshaded.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		unshaded.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		unshaded.albedo_color = Color(1, 1, 1, 0.7)
+		_warm_mesh(g, card, flame, -0.04)
+		_warm_mesh(g, card, unshaded, 0.04)
+	return g
+
+
+func _warm_group_pebble() -> Node3D:
+	var g := Node3D.new()
+	_warm.add_child(g)
+	var mesh := PebbleMesh.mesh()
+	_warm_mesh(g, mesh, BoyVisual.pebble_mat(false), -0.02)
+	_warm_mesh(g, mesh, BoyVisual.pebble_mat(true), 0.02)
+	return g
+
+
+func _warm_mesh(root: Node3D, mesh: Mesh, mat: Material, x: float) -> void:
 	var mi := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.02, 0.02)
-	mi.mesh = quad
+	mi.mesh = mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(x, 0.0, 0.0)
 	root.add_child(mi)
 
 
-func _warm_fade() -> void:
-	# Compile the alpha fade, grass, and bark variants while the start gate is
-	# up. The first inland frame used to hitch on that compile.
-	_warm_frames = 1
-	var root := Node3D.new()
-	rig.cam.add_child(root)
-	root.position = Vector3(0, 0, -0.35)
-	var fade := StandardMaterial3D.new()
-	fade.vertex_color_use_as_albedo = true
-	fade.roughness = 1.0
-	fade.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fade.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_OFF
-	fade.albedo_color = Color(1, 1, 1, 0.02)
-	_warm_quad(root, fade, -0.03)
-	var grass := ShaderMaterial.new()
-	grass.shader = load("res://shaders/grass.gdshader")
-	grass.set_shader_parameter("sway_amp", 0.0)
-	_warm_quad(root, grass, 0.0)
-	var bark := ShaderMaterial.new()
-	bark.shader = load("res://shaders/bark.gdshader")
-	bark.set_shader_parameter("fade", 1.0)
-	_warm_quad(root, bark, 0.03)
-	var pool := get_node_or_null("SplashPool") as SplashPool
-	if pool == null:
-		pool = SplashPool.new()
-		pool.name = "SplashPool"
-		add_child(pool)
-	pool.flash(rig.cam.global_position + rig.cam.global_basis * Vector3(0.0, 0.0, -0.4))
-	_warm = root
+func _colored_card(col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := [
+		Vector3(-0.012, -0.012, 0), Vector3(0.012, -0.012, 0), Vector3(0.012, 0.012, 0),
+		Vector3(-0.012, -0.012, 0), Vector3(0.012, 0.012, 0), Vector3(-0.012, 0.012, 0),
+	]
+	for p in pts:
+		st.set_color(col)
+		st.set_uv(Vector2(0.5, 0.7))
+		st.set_normal(Vector3(0, 0, 1))
+		st.add_vertex(p)
+	return st.commit()
+
+
+func _warm_clips() -> void:
+	# Decompress the sit clips behind the start gate, then put idle back
+	# before the frame is drawn.
+	if player == null or player.boy == null:
+		return
+	player.boy.play_clip("bench_sit_enter", 0.0)
+	player.boy.play_clip("bench_sit_idle", 0.0)
+	player.boy.play_clip("bench_sit_exit", 0.0)
+	player.boy.clear_hold()
 
 
 func _on_throw_done() -> void:

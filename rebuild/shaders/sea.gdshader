@@ -43,6 +43,8 @@ uniform vec4 ripple0 = vec4(0.0);
 uniform vec4 ripple1 = vec4(0.0);
 uniform vec4 ripple2 = vec4(0.0);
 uniform vec4 ripple3 = vec4(0.0);
+// xy = stone on the water, zw = horizontal velocity. Zero when it is in the air.
+uniform vec4 skim = vec4(0.0);
 
 void vertex() {
 	vec3 v = VERTEX;
@@ -63,17 +65,38 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
 		return col;
 	}
 	float dist = length(p - r.xy);
-	float rad = 0.4 + age * 1.15;
+	float rad = 0.42 + age * 1.7;
 	float band = abs(dist - rad);
-	// Narrow white leading edge, then a wider soft shoulder that fades.
-	float edge = exp(-band * band / 0.07);
-	float soft = exp(-band * band / 0.18) * 0.85;
-	float fade = 1.0 - smoothstep(0.5, 1.35, age);
-	col = mix(col, vec3(0.78, 0.88, 0.9), soft * fade);
-	col = mix(col, vec3(1.0, 1.0, 1.0), clamp(edge * fade * 1.35, 0.0, 1.0));
+	// Crisp leading edge, a softer shoulder, and a second ring inside it.
+	float edge = exp(-band * band / 0.009);
+	float soft = exp(-band * band / 0.07) * 0.5;
+	float rad2 = max(rad * 0.62, 0.12);
+	float band2 = abs(dist - rad2);
+	float edge2 = exp(-band2 * band2 / 0.0032);
+	float fade = 1.0 - smoothstep(0.45, 1.3, age);
+	col = mix(col, vec3(0.78, 0.9, 0.94), (soft + edge2 * 0.28) * fade);
+	col = mix(col, vec3(1.0, 1.0, 1.0), clamp((edge * 1.65 + edge2 * 1.15) * fade, 0.0, 1.0));
 	// Foam patch holds about a second, then thins out.
 	float foam = exp(-dist * dist / (0.07 + age * 0.16)) * (1.0 - smoothstep(0.12, 1.05, age));
 	return mix(col, vec3(0.98, 0.99, 1.0), foam * 0.95);
+}
+
+vec3 skim_wake(vec2 p, vec3 col) {
+	vec2 vel = skim.zw;
+	float spd = length(vel);
+	if (spd < 1.4) {
+		return col;
+	}
+	vec2 dir = vel / spd;
+	vec2 rel = p - skim.xy;
+	float along = dot(rel, dir);
+	if (along > 0.12 || along < -2.6) {
+		return col;
+	}
+	float side = length(rel - dir * along);
+	float band = exp(-side * side / 0.0028);
+	float tail = smoothstep(-2.6, -0.4, along) * (1.0 - smoothstep(-0.35, 0.1, along));
+	return mix(col, vec3(0.93, 0.97, 1.0), clamp(band * tail * 0.62, 0.0, 0.62));
 }
 
 void fragment() {
@@ -158,6 +181,7 @@ void fragment() {
 	col = ripple_at(ripple1, p, t, col);
 	col = ripple_at(ripple2, p, t, col);
 	col = ripple_at(ripple3, p, t, col);
+	col = skim_wake(p, col);
 
 	// Opaque past the shoreline so a terrain tile cannot show through as a hard rectangle.
 	float alpha = mix(0.8, 0.98, smoothstep(0.0, 1.4, max(d, 0.0)));
