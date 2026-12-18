@@ -15,6 +15,10 @@ var pose_btn: Button
 var up_btn: Button
 var banner: Label
 var sound_tip: Label
+var aim_box: Control
+var yaw_slider: HSlider
+var elev_slider: HSlider
+var power_slider: HSlider
 var _font: Font
 
 
@@ -63,6 +67,7 @@ func _ready() -> void:
 	sound_tip.visible = false
 	banner.size = Vector2(210, 28)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_aim_panel()
 
 
 func _with_cjk(font: Font) -> Font:
@@ -75,6 +80,70 @@ func _with_cjk(font: Font) -> Font:
 	if not ff.fallbacks.has(fb):
 		ff.fallbacks.append(fb)
 	return ff
+
+
+func _aim_panel() -> void:
+	aim_box = Control.new()
+	aim_box.position = Vector2(12, 468)
+	aim_box.custom_minimum_size = Vector2(168, 168)
+	aim_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	aim_box.visible = false
+	add_child(aim_box)
+	var panel := Panel.new()
+	panel.position = Vector2(0, 0)
+	panel.size = Vector2(168, 168)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.05, 0.1, 0.14, 0.72)
+	box.set_corner_radius_all(12)
+	box.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", box)
+	aim_box.add_child(panel)
+	_aim_label("方向", Vector2(10, 6))
+	yaw_slider = _slider(Vector2(8, 28), -35.0, 35.0, 0.0)
+	_aim_label("仰角", Vector2(10, 58))
+	elev_slider = _slider(Vector2(8, 80), -4.0, 14.0, 0.0)
+	_aim_label("力度", Vector2(10, 110))
+	power_slider = _slider(Vector2(8, 132), 62.0, 100.0, 100.0)
+
+
+func show_aim(on: bool) -> void:
+	if aim_box != null:
+		aim_box.visible = on
+
+
+func aim_yaw_deg() -> float:
+	return yaw_slider.value if yaw_slider != null else 0.0
+
+
+func aim_elev_deg() -> float:
+	return elev_slider.value if elev_slider != null else 0.0
+
+
+func aim_power() -> float:
+	if power_slider == null:
+		return 1.0
+	return clampf(power_slider.value / 100.0, 0.62, 1.0)
+
+
+func _aim_label(text: String, pos: Vector2) -> void:
+	var lab := _label(text, pos, 13)
+	remove_child(lab)
+	aim_box.add_child(lab)
+	lab.position = pos
+
+
+func _slider(pos: Vector2, min_v: float, max_v: float, value: float) -> HSlider:
+	var s := HSlider.new()
+	s.position = pos
+	s.custom_minimum_size = Vector2(150, 22)
+	s.size = Vector2(150, 22)
+	s.min_value = min_v
+	s.max_value = max_v
+	s.step = 1.0
+	s.value = value
+	aim_box.add_child(s)
+	return s
 
 
 func place_stand(lying: bool) -> void:

@@ -67,13 +67,13 @@ func _process_modification_with_delta(delta: float) -> void:
 	var depth := _crouch * clampf(1.0 - gait * 1.5, 0.0, 1.0)
 	if _hips >= 0 and depth > 0.004:
 		var hp := skel.get_bone_pose(_hips)
-		# 0.30 m in the world. 0.34 folded the thigh out through the shorts cuff
-		# on the deep crouch. 0.18 still read as a stand from behind.
-		hp.origin.y -= (0.30 * depth) / Constants.MODEL_SCALE
+		# Athletic ready stance: low, but not folded into a ball.
+		hp.origin.y -= (0.16 * depth) / Constants.MODEL_SCALE
 		skel.set_bone_pose(_hips, hp)
 	if _spine >= 0:
 		var sp := skel.get_bone_pose(_spine)
-		var lean := breath + depth * 0.62
+		# A small lean keeps the back straight. 0.62 folded the chest onto the knees.
+		var lean := breath + depth * 0.14
 		sp.basis = sp.basis * Basis(Vector3.RIGHT, lean) * Basis(Vector3(0, 0, 1), sway + step) * Basis(Vector3.UP, _chest)
 		skel.set_bone_pose(_spine, sp)
 	if _spine2 >= 0:
@@ -84,7 +84,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var hd := skel.get_bone_pose(_head_i)
 		# The chest leans in a crouch. The head tips back so the eyes stay up.
 		var look := _head + glance
-		var nod := -breath * 0.8 - depth * 0.22
+		var nod := -breath * 0.8 - depth * 0.02
 		if track_w > 0.08 and track.length_squared() > 0.01:
 			var aim := _gaze(skel, track)
 			look = lerpf(look, aim.x, track_w)
@@ -96,13 +96,13 @@ func _process_modification_with_delta(delta: float) -> void:
 		for side in 2:
 			if _up[side] < 0 or _knee[side] < 0:
 				continue
-			# Knees a little wider and less jackknifed, so the thigh stays inside the cuff.
-			var splay := 0.46 * depth * (1.0 if side == 0 else -1.0)
+			# Knees forward and a bit wide. The shin stays under the thigh, not jackknifed.
+			var splay := 0.48 * depth * (1.0 if side == 0 else -1.0)
 			var up := skel.get_bone_pose(_up[side])
-			up.basis = up.basis * Basis(Vector3.RIGHT, 0.82 * depth) * Basis(Vector3.FORWARD, splay)
+			up.basis = up.basis * Basis(Vector3.RIGHT, 0.42 * depth) * Basis(Vector3.FORWARD, splay)
 			skel.set_bone_pose(_up[side], up)
 			var kn := skel.get_bone_pose(_knee[side])
-			kn.basis = kn.basis * Basis(Vector3.RIGHT, -1.02 * depth)
+			kn.basis = kn.basis * Basis(Vector3.RIGHT, -0.50 * depth)
 			skel.set_bone_pose(_knee[side], kn)
 		skel.force_update_all_bone_transforms()
 

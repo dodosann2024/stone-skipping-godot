@@ -67,35 +67,28 @@ func _pebble(skel: Skeleton3D) -> void:
 	var grip := BoneAttachment3D.new()
 	grip.name = "PebbleGrip"
 	grip.bone_name = "mixamorig_RightHand"
-	grip.bone_idx = skel.find_bone("mixamorig_RightHand")
+	var idx := skel.find_bone("mixamorig_RightHand")
+	if idx < 0:
+		idx = skel.find_bone("mixamorig:RightHand")
+	grip.bone_idx = idx
 	skel.add_child(grip)
+	# The throw modifier places this from the hand pose. A bone attachment
+	# was lagging the coil, so the stone floated behind the shoulder.
 	pebble = MeshInstance3D.new()
+	pebble.name = "HeldPebble"
 	pebble.mesh = PebbleMesh.mesh()
-	# The mesh is already about 6 cm. It sits in the palm along the finger axis (+Y).
-	pebble.position = Vector3(0.0, 0.042, 0.01)
 	pebble.material_override = pebble_mat()
 	pebble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pebble.top_level = true
 	pebble.visible = false
-	grip.add_child(pebble)
+	skel.add_child(pebble)
 
 
 func _process(_delta: float) -> void:
-	if pebble == null or arm == null:
+	if pebble == null or arm == null or skel == null:
 		return
-	# Stays in the hand until the fingers have opened and the stone leaves.
-	pebble.visible = arm.playing and arm.phase < 0.58
-	pebble.scale = Vector3.ONE * (1.15 if pebble.visible else 1.0)
-	if not pebble.visible:
-		return
-	var cam := get_viewport().get_camera_3d()
-	var grip := pebble.get_parent() as Node3D
-	if cam == null or grip == null:
-		return
-	var to_cam := (grip.global_transform.affine_inverse() * cam.global_position)
-	if to_cam.length_squared() < 1e-6:
-		return
-	# A few millimetres toward the lens, so the stone reads between the fingers.
-	pebble.position = Vector3(0.0, 0.04, 0.012) + to_cam.normalized() * 0.004
+	if not arm.playing or arm.phase >= 0.58:
+		pebble.visible = false
 
 
 func bind_ground(ground: Ground) -> void:

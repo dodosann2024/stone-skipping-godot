@@ -12,7 +12,12 @@ var hold := false
 var phase := 0.0
 var look_on := false
 var look_point := Vector3.ZERO
+## Extra elevation in radians and a 0..1 power scale. Defaults reproduce 10.4/0.35 and 11.2/0.45.
+var aim_elev := 0.0
+var aim_power := 1.0
 var _fired := false
+var _wind_noted := false
+var _pebble_noted := false
 var _bi: Array[int] = []
 var _head := -2
 var _shoulder := -2
@@ -23,6 +28,8 @@ func start(is_crouch: bool) -> void:
 	playing = true
 	phase = 0.0
 	_fired = false
+	_wind_noted = false
+	_pebble_noted = false
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -38,7 +45,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		playing = false
 		return
 	if not hold:
-		phase += delta
+		# A hitch must not skip the windup. 60 fps and 30 fps are under this cap.
+		phase += minf(delta, 1.0 / 30.0)
+	if not _wind_noted and phase >= 0.34 and phase < 0.52:
+		_wind_noted = true
+		print("ARM_WIND phase=%.2f" % phase)
 	var dur := 1.15
 	var u := clampf(phase / dur, 0.0, 1.0)
 	# 0 coil, 1 deep load, then the whip and the follow-through.
@@ -59,34 +70,30 @@ func _process_modification_with_delta(delta: float) -> void:
 	var recover := smoothstep(0.72, 1.0, s)
 	if _bi[6] >= 0:
 		var hp := skel.get_bone_pose(_bi[6])
-		# Deep crouch in the load, easing back up on the follow-through.
+		# Low sidearm. The crouch stays a ready stance, not a ball.
 		# Pose units are pre-scale. FootIK plants both soles after this.
-		var drop_m := lerpf(0.18, 0.42, load) * (1.0 - recover * 0.4)
+		var drop_m := 0.08
 		if crouch:
-			drop_m += 0.04
+			drop_m = lerpf(0.16, 0.12, drive)
 		hp.origin.y -= drop_m / Constants.MODEL_SCALE
-		# A few centimetres of weight shift. Hips turn first and stop;
-		# the chest, below, keeps going past them.
-		var shift := lerpf(0.035, -0.02, drive)
+		# Weight moves from the back foot onto the front foot through the whip.
+		var shift := lerpf(0.04, -0.035, drive)
 		hp.origin.x += shift / Constants.MODEL_SCALE
-		# The arm now throws along the face (+Z, out to sea). The coil used to
-		# wind up for a release along the back of the head, so these yaws flip
-		# with that aim. Hips still lead, the chest still snaps past them.
-		var hip_yaw := lerpf(-0.58, 0.28, smoothstep(0.02, 0.46, s))
+		# Coil so the left shoulder leads toward the sea, then uncoil through release.
+		var hip_yaw := lerpf(0.72, -0.12, smoothstep(0.08, 0.62, s))
 		hp.basis = hp.basis * Basis(Vector3.UP, hip_yaw)
 		skel.set_bone_pose(_bi[6], hp)
 		var spine := _bone(skel, ["mixamorig_Spine", "mixamorig:Spine"])
 		if spine >= 0:
 			var sp := skel.get_bone_pose(spine)
-			# Hips stay put. The chest coils, then snaps through on the release.
-			var yaw := lerpf(-1.15, 1.22, smoothstep(0.08, 0.64, s))
-			var lean := sin(clampf(s * 1.15, 0.0, 1.0) * PI) * 0.4
+			var yaw := lerpf(0.95, -0.28, smoothstep(0.12, 0.66, s))
+			var lean := 0.12 + sin(clampf(s, 0.0, 1.0) * PI) * 0.08
 			sp.basis = sp.basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean)
 			skel.set_bone_pose(spine, sp)
 		var spine2 := _bone(skel, ["mixamorig_Spine2", "mixamorig:Spine2"])
 		if spine2 >= 0:
 			var s2 := skel.get_bone_pose(spine2)
-			var late := lerpf(-0.48, 0.82, smoothstep(0.22, 0.78, s))
+			var late := lerpf(0.28, -0.08, smoothstep(0.2, 0.7, s))
 			s2.basis = s2.basis * Basis(Vector3.UP, late)
 			skel.set_bone_pose(spine2, s2)
 		if _shoulder < -1:
@@ -99,15 +106,17 @@ func _process_modification_with_delta(delta: float) -> void:
 		skel.force_update_all_bone_transforms()
 	var shoulder := _world(skel, _bi[0])
 	var deck_y := skel.global_position.y
-	var knee_y := deck_y + 0.42
-	# Behind the hip, then straight out at knee height, then across the body.
-	var cocked := shoulder - fwd * 0.34 - right * 0.08 + Vector3.DOWN * 0.22
-	var side_low := Vector3(shoulder.x, knee_y, shoulder.z) + right * 0.55 - fwd * 0.05
-	var across := shoulder + fwd * 0.58 - right * 0.46 + Vector3(0, 0.06, 0)
-	var whip := smoothstep(0.4, 0.58, s)
-	var hand := cocked.lerp(side_low, whip)
-	if s >= 0.56:
-		hand = side_low.lerp(across, smoothstep(0.56, 0.9, s))
+	# Knee-to-waist height, parallel to the water. Higher than this lifts the release.
+	var arm_y := deck_y + 0.34
+	var rest := Vector3(shoulder.x, arm_y + 0.04, shoulder.z) + right * 0.22
+	var cocked := Vector3(shoulder.x, arm_y, shoulder.z) - fwd * 0.20 + right * 0.42
+	var whip_pt := Vector3(shoulder.x, arm_y + 0.02, shoulder.z) + fwd * 0.42
+	var across := Vector3(shoulder.x, arm_y + 0.03, shoulder.z) + fwd * 0.16 - right * 0.52
+	var hand := rest.lerp(cocked, smoothstep(0.0, 0.36, s))
+	if s >= 0.36:
+		hand = cocked.lerp(whip_pt, smoothstep(0.36, 0.58, s))
+	if s >= 0.58:
+		hand = whip_pt.lerp(across, smoothstep(0.58, 0.9, s))
 	var pole := right * 1.2 + Vector3.DOWN * 0.85
 	_solve(skel, _bi[0], _bi[1], _bi[2], hand, pole)
 	var snap := smoothstep(0.40, 0.62, s) * (1.0 - smoothstep(0.78, 1.0, s))
@@ -117,7 +126,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		skel.set_bone_pose(_bi[2], hb)
 	# Fingers open first. The stone leaves a moment later, still inside the wrist snap.
 	if s < 0.46:
-		_curl_fingers(skel, 1.0)
+		# A pinch, not a fist, so the flat stone stays visible in the palm.
+		_curl_fingers(skel, 0.38)
 	else:
 		_curl_fingers(skel, clampf(1.0 - (s - 0.46) / 0.14, 0.0, 1.0))
 	var lsh := _world(skel, _bi[3])
@@ -125,21 +135,25 @@ func _process_modification_with_delta(delta: float) -> void:
 	if s > 0.5:
 		aim = lsh + fwd * 0.22 - right * 0.05 + Vector3.DOWN * 0.18
 	_solve(skel, _bi[3], _bi[4], _bi[5], aim, -right + Vector3.DOWN * 0.4)
-	var gaze := skel.global_position - fwd * 0.6 + right * 0.55 + Vector3(0, 1.35, 0)
-	if s > 0.42:
-		gaze = skel.global_position + fwd * 8.0 + Vector3(0, 0.4, 0)
+	# Eyes stay on the water ahead, including through the coil.
+	var gaze := skel.global_position + fwd * 8.0 + Vector3(0, 0.35, 0)
 	if look_on:
 		gaze = look_point
 	_track_head(skel, clampf(0.25 + s, 0.0, 1.0), gaze)
+	var held := skel.get_node_or_null("HeldPebble") as MeshInstance3D
+	if held != null and phase < 0.58:
+		place_pebble(skel, held)
 	if not hold and not _fired and phase >= 0.58:
 		_fired = true
 		var origin := _world(skel, _bi[2])
 		var grip := skel.get_node_or_null("PebbleGrip")
 		if grip != null:
 			origin = grip.global_position
-		var speed := 10.4 if crouch else 11.2
-		var lift := 0.35 if crouch else 0.45
-		var vel := fwd * speed + Vector3.UP * lift
+		var base_s := 10.4 if crouch else 11.2
+		var base_l := 0.35 if crouch else 0.45
+		var scale := lerpf(0.62, 1.0, clampf(aim_power, 0.0, 1.0))
+		var planar := Vector2(base_s, base_l).rotated(aim_elev) * scale
+		var vel := fwd * planar.x + Vector3.UP * planar.y
 		print("RELEASE %s fwd=%.3f %.3f %.3f origin=%.2f %.2f %.2f" % [
 			"crouch" if crouch else "stand", fwd.x, fwd.y, fwd.z, origin.x, origin.y, origin.z,
 		])
@@ -147,6 +161,28 @@ func _process_modification_with_delta(delta: float) -> void:
 	if u >= 1.0:
 		playing = false
 		emit_signal("finished")
+
+
+func place_pebble(skel: Skeleton3D, pebble: MeshInstance3D) -> void:
+	if pebble == null or _bi.size() < 3 or _bi[2] < 0:
+		return
+	var xf := skel.global_transform * skel.get_bone_global_pose(_bi[2])
+	# +Y runs toward the fingers, +Z into the palm. The stone sits in that cup.
+	# Sit the flat face up, in the palm. The thin mesh axis is local Y.
+	var pos: Vector3 = xf * Vector3(0.0, 0.046, 0.022) + Vector3(0.0, 0.02, 0.0)
+	var finger := xf.basis.y
+	finger.y = 0.0
+	if finger.length_squared() < 1e-6:
+		finger = Vector3(0.0, 0.0, -1.0)
+	finger = finger.normalized()
+	var side := Vector3.UP.cross(finger).normalized()
+	var b := Basis(side, Vector3.UP, -finger).orthonormalized().scaled(Vector3.ONE * 1.25)
+	pebble.top_level = true
+	pebble.global_transform = Transform3D(b, pos)
+	pebble.visible = true
+	if phase >= 0.34 and phase < 0.52 and not _pebble_noted:
+		_pebble_noted = true
+		print("PEBBLE pos=%.2f %.2f %.2f" % [pos.x, pos.y, pos.z])
 
 
 func _track_head(skel: Skeleton3D, weight: float, point: Vector3) -> void:

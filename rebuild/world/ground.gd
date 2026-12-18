@@ -199,10 +199,16 @@ func _add_dock(st: SurfaceTool) -> void:
 	var z0: float = ends.x
 	var z1: float = ends.y
 	var z_beach := z0 - 0.8
-	var mid := (z_beach + z1) * 0.5
-	var length := absf(z_beach - z1)
-	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, mid), Vector3(2.3, 0.14, length))
-	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, z1 + 1.6), Vector3(6.2, 0.14, 3.6))
+	# The walkway used to run under the whole tee. Two coplanar tops z-fought
+	# on iPhone (the deck strobed) and the doubled triangles snagged the body.
+	var seam := z1 + 3.4
+	var tee_sea := z1 - 0.2
+	var tee_mid := (seam + tee_sea) * 0.5
+	var tee_len := absf(seam - tee_sea)
+	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, tee_mid), Vector3(6.2, 0.14, tee_len))
+	var walk_mid := (z_beach + seam) * 0.5
+	var walk_len := absf(z_beach - seam)
+	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, walk_mid), Vector3(2.3, 0.14, walk_len))
 	var sand := IslandData.height_at(0.0, z0 + 3.0)
 	var z_from := z_beach
 	var z_to := z0 + 3.2
@@ -213,7 +219,8 @@ func _add_dock(st: SurfaceTool) -> void:
 		var za := lerpf(z_from, z_to, t0)
 		var zb := lerpf(z_from, z_to, t1)
 		var top := lerpf(Constants.DECK_Y, sand, t0)
-		_box(st, Vector3(0.0, top - 0.06, (za + zb) * 0.5), Vector3(2.3, 0.12, absf(zb - za) + 0.05))
+		# Adjacent treads sit at different heights, so a short overlap is a joint, not a coplanar fight.
+		_box(st, Vector3(0.0, top - 0.06, (za + zb) * 0.5), Vector3(2.3, 0.12, absf(zb - za) + 0.04))
 
 
 func _box(st: SurfaceTool, center: Vector3, size: Vector3) -> void:

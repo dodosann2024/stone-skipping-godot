@@ -197,7 +197,8 @@ func _should_return_to_deck() -> bool:
 	# The shore ramp is the way onto the island. Only the flat pier pulls back.
 	if z > ends.x - 1.8 or z < ends.y + 0.3:
 		return false
-	if global_position.y > Constants.DECK_Y - 0.22:
+	# Only a real drop into the water. A 20 cm bobble used to yank him off a corner.
+	if global_position.y > Constants.DECK_Y - 0.55:
 		return false
 	var spot := _nearest_inset(global_position.x, global_position.z)
 	if spot.x < -900.0:
@@ -219,14 +220,16 @@ func _nearest_inset(x: float, z: float) -> Vector2:
 	var ends := IslandData.dock_ends()
 	var z_sea := ends.y
 	var z_shore := ends.x
-	var margin := 0.38
+	# Capsule radius is 0.16. The safe spot sits just in from the visible lip,
+	# so a fall from a corner comes back to that corner, not the middle.
+	var margin := 0.22
 	var here := Vector2(x, z)
 	var main := Vector2(
 		clampf(x, -1.15 + margin, 1.15 - margin),
-		clampf(z, z_sea + 0.45, z_shore + 1.6))
+		clampf(z, z_sea + 0.28, z_shore + 1.6))
 	var tee := Vector2(
 		clampf(x, -3.1 + margin, 3.1 - margin),
-		clampf(z, z_sea + 0.15, z_sea + 3.02))
+		clampf(z, z_sea - 0.02, z_sea + 3.15))
 	var best := main if here.distance_to(main) <= here.distance_to(tee) else tee
 	if here.distance_to(best) > 2.2:
 		return Vector2(-999.0, -999.0)
