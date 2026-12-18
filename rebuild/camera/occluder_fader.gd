@@ -10,6 +10,7 @@ var enabled := true
 var _tick := 0
 var _points: Array[Vector3] = []
 var _counts := {}
+var _ray: PhysicsRayQueryParameters3D
 
 
 func _process(delta: float) -> void:
@@ -41,11 +42,16 @@ func _mark() -> void:
 	_points[3] = feet + Vector3(-0.1, 0.05, 0)
 	_points[4] = feet + Vector3(0.1, 0.05, 0)
 	_counts.clear()
+	if _ray == null:
+		_ray = PhysicsRayQueryParameters3D.new()
+		_ray.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
+		_ray.collide_with_areas = false
+		_ray.collide_with_bodies = true
+	_ray.exclude = [player.get_rid()]
 	for p in _points:
-		var q := PhysicsRayQueryParameters3D.create(origin, p)
-		q.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
-		q.exclude = [player.get_rid()]
-		var hit := space.intersect_ray(q)
+		_ray.from = origin
+		_ray.to = p
+		var hit := space.intersect_ray(_ray)
 		if not hit.has("collider"):
 			continue
 		var body := hit.collider as StaticBody3D

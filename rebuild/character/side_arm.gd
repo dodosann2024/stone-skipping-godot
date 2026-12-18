@@ -10,8 +10,12 @@ var playing := false
 var crouch := false
 var hold := false
 var phase := 0.0
+var look_on := false
+var look_point := Vector3.ZERO
 var _fired := false
 var _bi: Array[int] = []
+var _head := -2
+var _shoulder := -2
 
 
 func start(is_crouch: bool) -> void:
@@ -45,9 +49,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var right := skel.global_transform.basis.x
 	right.y = 0.0
 	right = Vector3(1, 0, 0) if right.length_squared() < 1e-6 else right.normalized()
-	var load := smoothstep(0.0, 0.42, s)
-	var drive := smoothstep(0.28, 0.72, s)
-	var recover := smoothstep(0.78, 1.0, s)
+	var load := smoothstep(0.0, 0.38, s)
+	var drive := smoothstep(0.34, 0.62, s)
+	var recover := smoothstep(0.72, 1.0, s)
 	if _bi[6] >= 0:
 		var hp := skel.get_bone_pose(_bi[6])
 		# Deep crouch in the load, easing back up on the follow-through.
@@ -60,24 +64,30 @@ func _process_modification_with_delta(delta: float) -> void:
 		# the chest, below, keeps going past them.
 		var shift := lerpf(0.035, -0.02, drive)
 		hp.origin.x += shift / Constants.MODEL_SCALE
-		var hip_yaw := lerpf(-0.42, 0.48, smoothstep(0.05, 0.5, s))
+		var hip_yaw := lerpf(-0.58, 0.28, smoothstep(0.02, 0.46, s))
 		hp.basis = hp.basis * Basis(Vector3.UP, -hip_yaw)
 		skel.set_bone_pose(_bi[6], hp)
 		var spine := _bone(skel, ["mixamorig_Spine", "mixamorig:Spine"])
 		if spine >= 0:
 			var sp := skel.get_bone_pose(spine)
-			# Hips stay put. The chest turns from a coil into the follow-through,
-			# and leans forward over the front knee.
-			var yaw := lerpf(-0.85, 1.05, smoothstep(0.12, 0.92, s))
-			var lean := sin(clampf(s * 1.2, 0.0, 1.0) * PI) * 0.32
+			# Hips stay put. The chest coils, then snaps through on the release.
+			var yaw := lerpf(-1.15, 1.22, smoothstep(0.08, 0.64, s))
+			var lean := sin(clampf(s * 1.15, 0.0, 1.0) * PI) * 0.4
 			sp.basis = sp.basis * Basis(Vector3.UP, -yaw) * Basis(Vector3.RIGHT, lean)
 			skel.set_bone_pose(spine, sp)
 		var spine2 := _bone(skel, ["mixamorig_Spine2", "mixamorig:Spine2"])
 		if spine2 >= 0:
 			var s2 := skel.get_bone_pose(spine2)
-			var late := lerpf(-0.35, 0.7, smoothstep(0.28, 1.0, s))
+			var late := lerpf(-0.48, 0.82, smoothstep(0.22, 0.78, s))
 			s2.basis = s2.basis * Basis(Vector3.UP, -late)
 			skel.set_bone_pose(spine2, s2)
+		if _shoulder < -1:
+			_shoulder = _bone(skel, ["mixamorig_RightShoulder", "mixamorig:RightShoulder"])
+		if _shoulder >= 0:
+			var sh := skel.get_bone_pose(_shoulder)
+			var roll := lerpf(0.22, -0.62, smoothstep(0.4, 0.92, s))
+			sh.basis = sh.basis * Basis(Vector3.FORWARD, roll) * Basis(Vector3.UP, lerpf(0.18, -0.32, drive))
+			skel.set_bone_pose(_shoulder, sh)
 		skel.force_update_all_bone_transforms()
 	var shoulder := _world(skel, _bi[0])
 	var deck_y := skel.global_position.y
@@ -85,11 +95,11 @@ func _process_modification_with_delta(delta: float) -> void:
 	# Behind the hip, then straight out at knee height, then across the body.
 	var cocked := shoulder - fwd * 0.34 - right * 0.08 + Vector3.DOWN * 0.22
 	var side_low := Vector3(shoulder.x, knee_y, shoulder.z) + right * 0.55 - fwd * 0.05
-	var across := shoulder + fwd * 0.42 - right * 0.28 + Vector3.DOWN * 0.08
-	var whip := smoothstep(0.18, 0.62, s)
+	var across := shoulder + fwd * 0.58 - right * 0.46 + Vector3(0, 0.06, 0)
+	var whip := smoothstep(0.4, 0.58, s)
 	var hand := cocked.lerp(side_low, whip)
-	if s >= 0.55:
-		hand = side_low.lerp(across, smoothstep(0.55, 0.95, s))
+	if s >= 0.56:
+		hand = side_low.lerp(across, smoothstep(0.56, 0.9, s))
 	var pole := right * 1.2 + Vector3.DOWN * 0.85
 	_solve(skel, _bi[0], _bi[1], _bi[2], hand, pole)
 	var snap := smoothstep(0.40, 0.62, s) * (1.0 - smoothstep(0.78, 1.0, s))
@@ -103,10 +113,16 @@ func _process_modification_with_delta(delta: float) -> void:
 	else:
 		_curl_fingers(skel, clampf(1.0 - (s - 0.46) / 0.14, 0.0, 1.0))
 	var lsh := _world(skel, _bi[3])
-	var aim := lsh - fwd * 0.2 - right * 0.15 + Vector3.DOWN * 0.05
-	if s > 0.45:
-		aim = lsh + fwd * 0.15 + Vector3.DOWN * 0.28
+	var aim := lsh - fwd * 0.28 - right * 0.2 + Vector3.DOWN * 0.02
+	if s > 0.5:
+		aim = lsh + fwd * 0.22 - right * 0.05 + Vector3.DOWN * 0.18
 	_solve(skel, _bi[3], _bi[4], _bi[5], aim, -right + Vector3.DOWN * 0.4)
+	var gaze := skel.global_position - fwd * 0.6 + right * 0.55 + Vector3(0, 1.35, 0)
+	if s > 0.42:
+		gaze = skel.global_position + fwd * 8.0 + Vector3(0, 0.4, 0)
+	if look_on:
+		gaze = look_point
+	_track_head(skel, clampf(0.25 + s, 0.0, 1.0), gaze)
 	if not hold and not _fired and phase >= 0.58:
 		_fired = true
 		var origin := _world(skel, _bi[2])
@@ -119,6 +135,29 @@ func _process_modification_with_delta(delta: float) -> void:
 	if u >= 1.0:
 		playing = false
 		emit_signal("finished")
+
+
+func _track_head(skel: Skeleton3D, weight: float, point: Vector3) -> void:
+	if weight < 0.02 or _bi.size() < 7:
+		return
+	if _head < -1:
+		_head = _bone(skel, ["mixamorig_Head", "mixamorig:Head"])
+	if _head < 0:
+		return
+	var head_xf := skel.global_transform * skel.get_bone_global_pose(_head)
+	var to := point - head_xf.origin
+	if to.length_squared() < 0.04:
+		return
+	var fwd := -head_xf.basis.z
+	fwd.y = 0.0
+	var flat := Vector3(to.x, 0.0, to.z)
+	if fwd.length_squared() < 1e-6 or flat.length_squared() < 1e-6:
+		return
+	var yaw := clampf(fwd.normalized().signed_angle_to(flat.normalized(), Vector3.UP), deg_to_rad(-34.0), deg_to_rad(34.0))
+	var pitch := clampf(-to.normalized().y * 0.5, deg_to_rad(-16.0), deg_to_rad(18.0))
+	var hp := skel.get_bone_pose(_head)
+	hp.basis = hp.basis * Basis(Vector3.UP, yaw * weight) * Basis(Vector3.RIGHT, pitch * weight)
+	skel.set_bone_pose(_head, hp)
 
 
 func _curl_fingers(skel: Skeleton3D, amount: float) -> void:

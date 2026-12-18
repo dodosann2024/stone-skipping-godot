@@ -44,13 +44,27 @@ func _ready() -> void:
 		_drops.append(_hide(_node(drop_mesh, Color(1, 1, 1, 1), false)))
 	for i in 24:
 		_crumbs.append(_hide(_node(crumb_mesh, Color(0.95, 0.94, 0.90, 0.42), true)))
-	for i in 8:
+	for i in 12:
 		var disc := _hide(_node(disc_small, Color(1, 1, 1, 1), true))
 		disc.set_meta("small", disc_small)
 		disc.set_meta("foam", disc_foam)
 		_discs.append(disc)
 	for i in 3:
 		_cols.append(_hide(_node(col_mesh, Color(0.97, 0.99, 1.0, 0.85), true)))
+
+
+func flash(at: Vector3) -> void:
+	# Draw one of each mesh once at boot so the first skip does not compile them.
+	var nodes: Array[MeshInstance3D] = [_drops[0], _crumbs[0], _discs[0], _cols[0]]
+	for i in nodes.size():
+		var node := nodes[i]
+		node.visible = true
+		node.global_position = at + Vector3(0.02 * float(i), 0.0, 0.0)
+
+
+func hush() -> void:
+	for node in [_drops[0], _crumbs[0], _discs[0], _cols[0]]:
+		_hide(node)
 
 
 func burst(at: Vector3, plunk: bool) -> void:
@@ -60,7 +74,7 @@ func burst(at: Vector3, plunk: bool) -> void:
 		_di = (_di + 1) % _drops.size()
 		var ang := TAU * float(i) / float(n)
 		var ring := 0.16 if i < 8 else 0.08
-		var rise := 1.6 if i < 8 else 2.4
+		var rise := 2.05 if i < 8 else 2.9
 		drop.set_meta("life", 0.55)
 		drop.set_meta("born", 0.55)
 		drop.set_meta("vel", Vector3(cos(ang) * ring * 3.2, rise, sin(ang) * ring * 3.2))
@@ -78,6 +92,8 @@ func burst(at: Vector3, plunk: bool) -> void:
 		col.global_position = at + Vector3(0, 0.36, 0)
 	else:
 		_pin(at, 0.26, Color(0.97, 0.99, 1.0, 0.62), 1.05, true)
+		var outer := _pin(at, 0.26, Color(0.93, 0.97, 1.0, 0.38), 0.9, true)
+		outer.set_meta("grow", 3.3)
 
 
 func crumb(at: Vector3) -> void:
@@ -109,7 +125,7 @@ func _process(delta: float) -> void:
 				_hide(bit)
 
 
-func _pin(at: Vector3, radius: float, col: Color, life: float, foam: bool) -> void:
+func _pin(at: Vector3, radius: float, col: Color, life: float, foam: bool) -> MeshInstance3D:
 	var disc := _take(_discs, _si)
 	_si = (_si + 1) % _discs.size()
 	disc.mesh = disc.get_meta("foam") if foam else disc.get_meta("small")
@@ -117,11 +133,13 @@ func _pin(at: Vector3, radius: float, col: Color, life: float, foam: bool) -> vo
 	disc.set_meta("life", life)
 	disc.set_meta("born", life)
 	disc.set_meta("peak", col.a)
+	disc.set_meta("grow", 2.2 if foam else 0.7)
 	_restore(disc, col.a)
 	var mat := disc.material_override as StandardMaterial3D
 	if mat != null:
 		mat.albedo_color = col
 	disc.global_position = Vector3(at.x, WATER_Y + 0.08, at.z)
+	return disc
 
 
 func _step(drop: MeshInstance3D, delta: float, move: bool) -> void:
@@ -136,6 +154,11 @@ func _step(drop: MeshInstance3D, delta: float, move: bool) -> void:
 			var c := mat.albedo_color
 			c.a = clampf(life / born, 0.0, 1.0) * float(drop.get_meta("peak", 0.7))
 			mat.albedo_color = c
+			var grow := float(drop.get_meta("grow", 0.0))
+			if grow > 0.0:
+				var u := 1.0 - clampf(life / born, 0.0, 1.0)
+				var s := 1.0 + u * grow
+				drop.scale = Vector3(s, 1.0, s)
 		if life <= 0.0:
 			_hide(drop)
 		return

@@ -52,10 +52,19 @@ void fragment() {
 		// the gaps from turning into a checker when the pier is far away.
 		vec2 uv = vec2(wpos.x * 0.42, wpos.z * 1.15);
 		c = texture(wood_tex, uv).rgb;
+		float along = fract(wpos.z * 2.6);
+		float gap = smoothstep(0.045, 0.0, along) + smoothstep(0.955, 1.0, along);
+		c = mix(c, c * vec3(0.38, 0.3, 0.22), clamp(gap, 0.0, 1.0) * 0.8);
+		float grain = sin(wpos.x * 42.0 + vnoise(vec2(wpos.z * 1.7, 2.4)) * 6.0);
+		c *= 1.0 + grain * 0.04;
+		float plank = floor(wpos.z * 2.6);
+		c *= mix(0.88, 1.08, hash12(vec2(plank, floor(wpos.x * 2.0))));
+		float edge = smoothstep(0.12, 0.48, abs(fract(wpos.x * 1.6) - 0.5));
+		c = mix(c, c * vec3(1.14, 1.06, 0.9), edge * 0.32);
 		float wear = vnoise(vec2(wpos.x * 1.8, wpos.z * 0.35));
 		c = mix(c, c * vec3(1.18, 1.08, 0.92), smoothstep(0.58, 0.86, wear) * 0.42);
 		c = mix(c, c * vec3(0.72, 0.66, 0.58), smoothstep(0.78, 0.95, vnoise(vec2(wpos.z * 0.9, wpos.x * 2.4))) * 0.35);
-		rough = mix(0.78, 0.55, wear);
+		rough = mix(0.82, 0.48, wear);
 	} else {
 		float d = shore_d(p);
 		float sand = smoothstep(0.28, 1.05, wpos.y) * smoothstep(-0.8, -6.5, d);
@@ -83,6 +92,9 @@ void fragment() {
 			float fine = (vnoise(p * 14.0) - 0.5) * (1.0 - smoothstep(0.015, 0.07, fq));
 			float mid = vnoise(p * 4.5) - 0.5;
 			c *= 1.0 + fine * 0.18 + mid * 0.14;
+			float cau = vnoise(p * 2.1 + vec2(t * 0.12, -t * 0.07));
+			cau = smoothstep(0.5, 0.78, cau) * clamp(wet, 0.0, 1.0);
+			c += vec3(0.42, 0.55, 0.4) * cau * 0.16;
 			float cyc = fract(t * 0.105 + vnoise(p * 0.18) * 0.6);
 			float rim = exp(-pow(hab / 0.08, 2.0)) * (1.0 - smoothstep(0.2, 0.55, cyc));
 			rim *= lace(p * 3.5 + vec2(t * 0.05, 0.0), 0.15);

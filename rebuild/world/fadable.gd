@@ -61,6 +61,10 @@ func _apply(a: float) -> void:
 
 
 func _fade_one(mat: Material, a: float) -> void:
+	var sh := mat as ShaderMaterial
+	if sh != null:
+		sh.set_shader_parameter("fade", 1.0 if a > 0.98 else a)
+		return
 	var std := mat as StandardMaterial3D
 	if std == null:
 		return

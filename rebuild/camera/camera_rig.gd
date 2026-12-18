@@ -25,6 +25,8 @@ var _swing_t := 1.0
 var _swung_flip := false
 var _near_sphere: SphereShape3D
 var _still := 0.0
+var _ray: PhysicsRayQueryParameters3D
+var _point: PhysicsPointQueryParameters3D
 
 
 func _ready() -> void:
@@ -74,7 +76,7 @@ func _process(delta: float) -> void:
 	elif framing == "throw":
 		# In front of his face, on the dock centerline, high enough to clear the posts.
 		want = 4.4
-		yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * 8.0))
+		yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * 3.4))
 	elif framing == "seat" or framing == "lie":
 		# Open side of the bench, never through the backrest. 3–4 m, 35° down.
 		var goal := 4.0 if framing == "lie" else (2.5 if tight else 3.6)
@@ -101,7 +103,10 @@ func _process(delta: float) -> void:
 		# After the feet stop, ease back behind him. A held orbit still owns the yaw.
 		_still += delta
 		if _still > 0.50:
-			yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * 1.7))
+			var settle := clampf((_still - 0.50) / 0.55, 0.0, 1.0)
+			var ease := settle * settle * (3.0 - 2.0 * settle)
+			var rate := lerpf(0.35, 1.7, ease)
+			yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * rate))
 	# While a finger is orbiting, the drag owns the pitch. Easing back to 35
 	# in the same frame eats the drag.
 	if not looking:
@@ -116,18 +121,14 @@ func _process(delta: float) -> void:
 	if not rest_view:
 		var cleared := _clear(chest, desired)
 		want_dist = maxf(chest.distance_to(cleared), Constants.CAM_MIN_DIST)
-	var tau := 0.12 if want_dist < dist - 0.05 else 0.22
+	var tau := 0.18 if want_dist < dist - 0.05 else 0.30
 	dist = lerpf(dist, want_dist, 1.0 - exp(-delta / tau))
 	if not rest_view:
 		dist = maxf(dist, Constants.CAM_MIN_DIST)
 	var pos := chest + arm * dist
 	var space := get_world_3d().direct_space_state
 	if space != null:
-		var down := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 4, 0), pos + Vector3(0, -8, 0))
-		down.collision_mask = Constants.LAYER_GROUND
-		if player != null:
-			down.exclude = [player.get_rid()]
-		var floor_hit := space.intersect_ray(down)
+		var floor_hit := _cast(space, pos + Vector3(0, 4, 0), pos + Vector3(0, -8, 0), Constants.LAYER_GROUND)
 		if floor_hit.has("position"):
 			var floor_y := float(floor_hit.position.y)
 			pos.y = maxf(pos.y, floor_y + 0.55)
@@ -212,11 +213,7 @@ func _bench_between(pos: Vector3, chest: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
 	if space == null:
 		return false
-	var q := PhysicsRayQueryParameters3D.create(pos, chest)
-	q.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
-	if player != null:
-		q.exclude = [player.get_rid()]
-	var hit := space.intersect_ray(q)
+	var hit := _cast(space, pos, chest, Constants.LAYER_BLOCK | Constants.LAYER_PROP)
 	return hit.has("collider")
 
 
@@ -227,12 +224,13 @@ func _keep_clear(chest: Vector3, pos: Vector3) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	if space == null:
 		return pos
-	var point := PhysicsPointQueryParameters3D.new()
-	point.position = pos
-	point.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
+	if _point == null:
+		_point = PhysicsPointQueryParameters3D.new()
+		_point.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
+	_point.position = pos
 	if player != null:
-		point.exclude = [player.get_rid()]
-	if not space.intersect_point(point, 1).is_empty():
+		_point.exclude = [player.get_rid()]
+	if not space.intersect_point(_point, 1).is_empty():
 		var back := pos - chest
 		if back.length_squared() < 0.04:
 			back = Vector3(sin(yaw), 0.4, cos(yaw))
@@ -248,11 +246,7 @@ func _keep_clear(chest: Vector3, pos: Vector3) -> Vector3:
 		for d in dirs:
 			if d.length_squared() < 1e-6:
 				continue
-			var q := PhysicsRayQueryParameters3D.create(origin, origin + d.normalized() * 1.2)
-			q.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
-			if player != null:
-				q.exclude = [player.get_rid()]
-			var hit := space.intersect_ray(q)
+			var hit := _cast(space, origin, origin + d.normalized() * 1.2, Constants.LAYER_BLOCK | Constants.LAYER_PROP)
 			if not hit.has("position"):
 				continue
 			var at: Vector3 = hit.position
@@ -294,6 +288,21 @@ func _outside_boy(chest: Vector3, pos: Vector3) -> Vector3:
 	return pos
 
 
+func _cast(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, mask: int) -> Dictionary:
+	if _ray == null:
+		_ray = PhysicsRayQueryParameters3D.new()
+		_ray.collide_with_areas = false
+		_ray.collide_with_bodies = true
+	_ray.from = a
+	_ray.to = b
+	_ray.collision_mask = mask
+	if player != null:
+		_ray.exclude = [player.get_rid()]
+	else:
+		_ray.exclude = []
+	return space.intersect_ray(_ray)
+
+
 func _arm_dir() -> Vector3:
 	var flat := Vector3(sin(yaw), 0, cos(yaw))
 	return (flat * cos(pitch) + Vector3.UP * sin(pitch)).normalized()
@@ -303,11 +312,7 @@ func _clear(chest: Vector3, desired: Vector3) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	if space == null:
 		return desired
-	var q := PhysicsRayQueryParameters3D.create(chest, desired)
-	q.collision_mask = Constants.LAYER_GROUND | Constants.LAYER_BLOCK | Constants.LAYER_PROP
-	if player != null:
-		q.exclude = [player.get_rid()]
-	var hit := space.intersect_ray(q)
+	var hit := _cast(space, chest, desired, Constants.LAYER_GROUND | Constants.LAYER_BLOCK | Constants.LAYER_PROP)
 	if not hit.has("position"):
 		return desired
 	var n := hit.normal as Vector3
@@ -322,11 +327,7 @@ func _off_prop(chest: Vector3, pos: Vector3) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	if space == null:
 		return pos
-	var q := PhysicsRayQueryParameters3D.create(pos, chest)
-	q.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
-	if player != null:
-		q.exclude = [player.get_rid()]
-	var hit := space.intersect_ray(q)
+	var hit := _cast(space, pos, chest, Constants.LAYER_BLOCK | Constants.LAYER_PROP)
 	if not hit.has("position"):
 		return pos
 	var at: Vector3 = hit.position

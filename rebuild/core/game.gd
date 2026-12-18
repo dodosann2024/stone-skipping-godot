@@ -34,6 +34,11 @@ var rest_kind := ""
 var _rest_item: Fadable
 var _gmat: ShaderMaterial
 var _nk := -1.0
+var _stone: SkipStone
+var _warm: Node3D
+var _warm_frames := 0
+var _near_shape: SphereShape3D
+var _near_query: PhysicsShapeQueryParameters3D
 
 
 func _ready() -> void:
@@ -253,6 +258,16 @@ func _process(delta: float) -> void:
 	if player.boy != null:
 		var busy := _sitting or _throwing or player.locked
 		player.boy.note_action(busy, _crouch and not busy, player.speed)
+		if player.boy.posture != null:
+			player.boy.posture.seated = _sit_align and not _lying and _pose_ready
+			var watching := _stone != null and is_instance_valid(_stone) and not _sitting
+			player.boy.posture.track = _stone.global_position if watching else Vector3.ZERO
+			player.boy.posture.track_w = 1.0 if watching and not _throwing else 0.0
+		if player.boy.arm != null:
+			var flying := _stone != null and is_instance_valid(_stone)
+			player.boy.arm.look_on = flying
+			if flying:
+				player.boy.arm.look_point = _stone.global_position
 	_prompts()
 	if dbg != null:
 		dbg.note(delta, player.speed > 0.12)
@@ -271,6 +286,16 @@ func _process(delta: float) -> void:
 	if dbg != null and dbg.on and Engine.get_process_frames() % 45 == 0:
 		_fade_audit()
 		_near_audit()
+	if _warm != null:
+		_warm_frames += 1
+		if _warm_frames > 2:
+			_warm.queue_free()
+			_warm = null
+			var pool := get_node_or_null("SplashPool") as SplashPool
+			if pool != null:
+				pool.hush()
+	elif _warm_frames == 0 and rig != null and rig.cam != null:
+		_warm_fade()
 
 
 func _print_crouch_gap() -> void:
@@ -550,9 +575,8 @@ func _plant_on_seat(weight: float) -> void:
 		return
 	skel.force_update_all_bone_transforms()
 	var hip: Vector3 = (skel.global_transform * skel.get_bone_global_pose(hi)).origin
-	# Slats are about 0.44 m above the bench origin, just in from the front edge.
-	# Back and up from the front beam, so the slat stays in front of the shorts.
-	var seat: Vector3 = _rest_item.global_transform * Vector3(0.0, 0.52, -0.08)
+	# On the slats, far enough forward that the shins hang in front of the front rail.
+	var seat: Vector3 = _rest_item.global_transform * Vector3(0.0, 0.50, 0.24)
 	var step := (seat - hip) * weight
 	# A few centimetres a frame. The hips arrive on the slats instead of popping.
 	if step.length() > 0.045:
@@ -607,15 +631,16 @@ func _near_audit() -> void:
 		bad.append("water %.2f" % origin.y)
 	var space := player.get_world_3d().direct_space_state if player != null else null
 	if space != null:
-		var sphere := SphereShape3D.new()
-		sphere.radius = 1.2
-		var q := PhysicsShapeQueryParameters3D.new()
-		q.shape = sphere
-		q.transform = Transform3D(Basis(), origin)
-		q.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
+		if _near_shape == null:
+			_near_shape = SphereShape3D.new()
+			_near_shape.radius = 1.2
+			_near_query = PhysicsShapeQueryParameters3D.new()
+			_near_query.shape = _near_shape
+			_near_query.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
+		_near_query.transform = Transform3D(Basis(), origin)
 		if player != null:
-			q.exclude = [player.get_rid()]
-		for hit in space.intersect_shape(q, 6):
+			_near_query.exclude = [player.get_rid()]
+		for hit in space.intersect_shape(_near_query, 6):
 			var body := hit.collider as Node
 			bad.append(body.name if body != null else "prop")
 	if bad.is_empty():
@@ -802,9 +827,59 @@ func _push_ripples(now: float) -> void:
 func _spawn_stone(origin: Vector3, velocity: Vector3) -> void:
 	var stone := SkipStone.new()
 	add_child(stone)
+	_stone = stone
 	stone.settled.connect(_on_stone_settled)
+	stone.tree_exiting.connect(_forget_stone.bind(stone))
 	stone.launch(origin, velocity, amb)
 	hud.banner.text = "出手"
+
+
+func _forget_stone(stone: SkipStone) -> void:
+	if _stone == stone:
+		_stone = null
+
+
+func _warm_quad(root: Node3D, mat: Material, x: float) -> void:
+	var mi := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.02, 0.02)
+	mi.mesh = quad
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(x, 0.0, 0.0)
+	root.add_child(mi)
+
+
+func _warm_fade() -> void:
+	# Compile the alpha fade, grass, and bark variants while the start gate is
+	# up. The first inland frame used to hitch on that compile.
+	_warm_frames = 1
+	var root := Node3D.new()
+	rig.cam.add_child(root)
+	root.position = Vector3(0, 0, -0.35)
+	var fade := StandardMaterial3D.new()
+	fade.vertex_color_use_as_albedo = true
+	fade.roughness = 1.0
+	fade.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fade.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_OFF
+	fade.albedo_color = Color(1, 1, 1, 0.02)
+	_warm_quad(root, fade, -0.03)
+	var grass := ShaderMaterial.new()
+	grass.shader = load("res://shaders/grass.gdshader")
+	grass.set_shader_parameter("sway_amp", 0.0)
+	_warm_quad(root, grass, 0.0)
+	var bark := ShaderMaterial.new()
+	bark.shader = load("res://shaders/bark.gdshader")
+	bark.set_shader_parameter("fade", 1.0)
+	_warm_quad(root, bark, 0.03)
+	var pool := get_node_or_null("SplashPool") as SplashPool
+	if pool == null:
+		pool = SplashPool.new()
+		pool.name = "SplashPool"
+		add_child(pool)
+	pool.flash(rig.cam.global_position + rig.cam.global_basis * Vector3(0.0, 0.0, -0.4))
+	_warm = root
 
 
 func _on_throw_done() -> void:
