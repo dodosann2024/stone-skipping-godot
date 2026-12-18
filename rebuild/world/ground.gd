@@ -8,8 +8,7 @@ var faces: PackedVector3Array = PackedVector3Array()
 func _ready() -> void:
 	collision_layer = Constants.LAYER_GROUND
 	collision_mask = 0
-	var built := _build_arrays()
-	var mesh := _mesh_from(built)
+	var mesh := _build_mesh()
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	var mat := ShaderMaterial.new()
@@ -54,9 +53,61 @@ func normal_at(x: float, z: float) -> Vector3:
 	return Vector3.UP
 
 
-func _build_arrays() -> Dictionary:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _build_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var terrain := SurfaceTool.new()
+	terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_terrain(terrain)
+	# index()+generate_normals() left the 1 m quads faceted. Average the face
+	# normals onto shared corners instead, and keep the dock on its own surface.
+	_commit_smooth(terrain, mesh)
+	var dock := SurfaceTool.new()
+	dock.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_dock(dock)
+	dock.generate_normals()
+	dock.commit(mesh)
+	return mesh
+
+
+func _commit_smooth(st: SurfaceTool, mesh: ArrayMesh) -> void:
+	var arrays := st.commit_to_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var n := verts.size()
+	var face := PackedVector3Array()
+	face.resize(n)
+	var i := 0
+	while i + 2 < n:
+		var e1 := verts[i + 1] - verts[i]
+		var e2 := verts[i + 2] - verts[i]
+		var fn := e1.cross(e2)
+		# The grid winding points down. A downward normal blacks out the grass.
+		if fn.y < 0.0:
+			fn = -fn
+		if fn.length_squared() > 1e-12:
+			fn = fn.normalized()
+		else:
+			fn = Vector3.UP
+		face[i] = fn
+		face[i + 1] = fn
+		face[i + 2] = fn
+		i += 3
+	var sum := {}
+	for j in n:
+		var key := _corner_key(verts[j])
+		sum[key] = (sum.get(key, Vector3.ZERO) as Vector3) + face[j]
+	var normals := PackedVector3Array()
+	normals.resize(n)
+	for j in n:
+		normals[j] = (sum[_corner_key(verts[j])] as Vector3).normalized()
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+func _corner_key(p: Vector3) -> String:
+	return "%d,%d,%d" % [int(round(p.x * 100.0)), int(round(p.y * 100.0)), int(round(p.z * 100.0))]
+
+
+func _add_terrain(st: SurfaceTool) -> void:
 	var step := IslandData.TERRAIN_STEP
 	var half := IslandData.TERRAIN_HALF
 	var n := int(half * 2.0 / step)
@@ -66,26 +117,51 @@ func _build_arrays() -> Dictionary:
 			var z0 := -half + float(j) * step
 			var x1 := x0 + step
 			var z1 := z0 + step
-			var h00 := IslandData.height_at(x0, z0)
-			var h10 := IslandData.height_at(x1, z0)
-			var h01 := IslandData.height_at(x0, z1)
-			var h11 := IslandData.height_at(x1, z1)
+			var h00 := _under_deck(x0, z0, IslandData.height_at(x0, z0))
+			var h10 := _under_deck(x1, z0, IslandData.height_at(x1, z0))
+			var h01 := _under_deck(x0, z1, IslandData.height_at(x0, z1))
+			var h11 := _under_deck(x1, z1, IslandData.height_at(x1, z1))
 			if maxf(maxf(h00, h10), maxf(h01, h11)) < -0.55:
 				continue
 			var a := Vector3(x0, h00, z0)
 			var b := Vector3(x1, h10, z0)
 			var c := Vector3(x0, h01, z1)
 			var d := Vector3(x1, h11, z1)
-			_tri(st, a, b, c)
-			_tri(st, b, d, c)
-	_add_dock(st)
-	return {"tool": st}
+			_tri_own(st, a, b, c)
+			_tri_own(st, b, d, c)
 
 
-func _mesh_from(built: Dictionary) -> ArrayMesh:
-	var st: SurfaceTool = built.tool
-	st.generate_normals()
-	return st.commit()
+func _under_deck(x: float, z: float, h: float) -> float:
+	var cap := _deck_top(x, z)
+	if cap > 900.0:
+		return h
+	return minf(h, cap - 0.22)
+
+
+func _deck_top(x: float, z: float) -> float:
+	var ends := IslandData.dock_ends()
+	var z0: float = ends.x
+	var z1: float = ends.y
+	var z_beach := z0 - 0.8
+	if absf(x) <= 3.15 and z >= z1 - 0.25 and z <= z1 + 3.5:
+		return Constants.DECK_Y
+	if absf(x) <= 1.2 and z >= z1 - 0.1 and z <= z_beach + 0.15:
+		return Constants.DECK_Y
+	var z_to := z0 + 3.2
+	if absf(x) <= 1.2 and z >= z_beach - 0.15 and z <= z_to + 0.15:
+		var t := clampf((z - z_beach) / maxf(z_to - z_beach, 0.01), 0.0, 1.0)
+		var sand := IslandData.height_at(0.0, z0 + 3.0)
+		return lerpf(Constants.DECK_Y, sand, t)
+	return 999.0
+
+
+func _tri_own(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	st.set_color(_color(a.y, a.x, a.z))
+	st.add_vertex(a)
+	st.set_color(_color(b.y, b.x, b.z))
+	st.add_vertex(b)
+	st.set_color(_color(c.y, c.x, c.z))
+	st.add_vertex(c)
 
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, paint: Color = Color(0, 0, 0, 0)) -> void:

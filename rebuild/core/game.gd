@@ -264,11 +264,20 @@ func _process(delta: float) -> void:
 			else:
 				fwd = fwd.normalized()
 			print("NAV %.2f %.2f %.3f %.3f stick %.2f %.2f" % [player.global_position.x, player.global_position.z, fwd.x, fwd.z, player.stick.x, player.stick.y])
+		if dbg.on and _crouch and not _sitting and Engine.get_process_frames() % 20 == 0:
+			_print_crouch_gap()
 	if _sit_align and not _lying:
 		_plant_on_seat(_sit_weight())
 	if dbg != null and dbg.on and Engine.get_process_frames() % 45 == 0:
 		_fade_audit()
 		_near_audit()
+
+
+func _print_crouch_gap() -> void:
+	if player == null or player.boy == null or player.boy.ik == null:
+		return
+	var ik: FootIK = player.boy.ik
+	print("CROUCH gap_cm=%.2f/%.2f" % [ik.sole_gap[0] * 100.0, ik.sole_gap[1] * 100.0])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -359,6 +368,7 @@ func _prompts() -> void:
 	# 躺下 and 起来 wait until the hips are actually on the seat.
 	hud.lie_btn.visible = _pose_ready and seated and not _lying
 	hud.up_btn.visible = (_pose_ready or _lying) and _sitting and not _throwing
+	hud.place_stand(_lying)
 
 
 func _on_action(name: String) -> void:
@@ -519,11 +529,13 @@ func _sit_weight() -> float:
 		return 1.0
 	var anim := player.boy.anim
 	var cur := str(anim.current_animation)
+	if cur == "" or not anim.has_animation(cur):
+		return 0.85
 	if cur.ends_with("bench_sit_idle") or cur.ends_with("/sit") or cur == "sit":
 		return 1.0
 	if not cur.contains("enter"):
 		return 0.85
-	var clip := anim.get_animation(anim.current_animation)
+	var clip := anim.get_animation(cur)
 	if clip == null or clip.length < 0.1:
 		return 1.0
 	return clampf((anim.current_animation_position / clip.length - 0.4) / 0.6, 0.0, 1.0)
@@ -539,7 +551,8 @@ func _plant_on_seat(weight: float) -> void:
 	skel.force_update_all_bone_transforms()
 	var hip: Vector3 = (skel.global_transform * skel.get_bone_global_pose(hi)).origin
 	# Slats are about 0.44 m above the bench origin, just in from the front edge.
-	var seat: Vector3 = _rest_item.global_transform * Vector3(0.0, 0.46, 0.06)
+	# Back and up from the front beam, so the slat stays in front of the shorts.
+	var seat: Vector3 = _rest_item.global_transform * Vector3(0.0, 0.52, -0.08)
 	var step := (seat - hip) * weight
 	# A few centimetres a frame. The hips arrive on the slats instead of popping.
 	if step.length() > 0.045:
@@ -701,9 +714,11 @@ func _wait_clip(limit: float) -> void:
 	player.boy.anim.animation_finished.connect(cb, CONNECT_ONE_SHOT)
 	var start := Time.get_ticks_msec()
 	while not done and Time.get_ticks_msec() - start < int(limit * 1000.0):
-		var clip := player.boy.anim.get_animation(player.boy.anim.current_animation)
-		if clip != null and player.boy.anim.current_animation_position >= clip.length - 0.08:
-			break
+		var cur := str(player.boy.anim.current_animation)
+		if cur != "" and player.boy.anim.has_animation(cur):
+			var clip := player.boy.anim.get_animation(cur)
+			if clip != null and player.boy.anim.current_animation_position >= clip.length - 0.08:
+				break
 		await get_tree().process_frame
 
 

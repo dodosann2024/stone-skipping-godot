@@ -84,7 +84,7 @@ func _process(_delta: float) -> void:
 		return
 	# Stays in the hand until the fingers have opened and the stone leaves.
 	pebble.visible = arm.playing and arm.phase < 0.58
-	pebble.scale = Vector3.ONE * (2.4 if pebble.visible else 1.0)
+	pebble.scale = Vector3.ONE * (1.15 if pebble.visible else 1.0)
 	if not pebble.visible:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -94,8 +94,8 @@ func _process(_delta: float) -> void:
 	var to_cam := (grip.global_transform.affine_inverse() * cam.global_position)
 	if to_cam.length_squared() < 1e-6:
 		return
-	# A centimetre and a half toward the lens, so the pebble shows between the fingers.
-	pebble.position = Vector3(0.0, 0.04, 0.012) + to_cam.normalized() * 0.015
+	# A few millimetres toward the lens, so the stone reads between the fingers.
+	pebble.position = Vector3(0.0, 0.04, 0.012) + to_cam.normalized() * 0.004
 
 
 func bind_ground(ground: Ground) -> void:
@@ -132,7 +132,7 @@ func set_speed(speed: float) -> void:
 		scale = clampf(speed / Constants.WALK_CLIP, 0.62, 1.15)
 	if clip != _clip:
 		var blend := 0.2 if clip == clip_idle or _clip == clip_idle else 0.16
-		anim.play(clip, blend)
+		anim.play(clip, _blend_from_current(blend))
 		_clip = clip
 	anim.speed_scale = scale
 
@@ -161,7 +161,8 @@ func play_clip(suffix: String, blend: float) -> String:
 	holding = true
 	if ik != null:
 		ik.paused = true
-	anim.play(name, blend)
+	# A blend from a stopped player looks up animation "". That is the stand-up spam.
+	anim.play(name, _blend_from_current(blend))
 	anim.speed_scale = 1.0
 	_clip = name
 	return name
@@ -177,7 +178,7 @@ func clear_hold() -> void:
 	if ik != null:
 		ik.paused = false
 	if anim != null:
-		anim.play(clip_idle, 0.2)
+		anim.play(clip_idle, _blend_from_current(0.2))
 		_clip = clip_idle
 
 
@@ -211,27 +212,43 @@ func lay_flat(kind: String) -> void:
 		model.position = Vector3(0, 0.20, 0.02)
 
 
+static var _dry_mat: StandardMaterial3D
+static var _wet_mat: StandardMaterial3D
+
+
 static func pebble_mat(wet: bool = false) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
 	if wet:
-		mat.albedo_color = Color(0.34, 0.32, 0.29)
-		mat.roughness = 0.08
-		mat.emission = Color(0.08, 0.08, 0.07)
-		mat.emission_energy_multiplier = 0.25
+		if _wet_mat == null:
+			_wet_mat = _make_pebble(true)
+		return _wet_mat
+	if _dry_mat == null:
+		_dry_mat = _make_pebble(false)
+	return _dry_mat
+
+
+static func _make_pebble(wet: bool) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	# A flat grey-brown stone. Emission and rim on the compatibility renderer
+	# blew the in-hand pebble out into a white disc.
+	if wet:
+		mat.albedo_color = Color(0.28, 0.27, 0.25)
+		mat.roughness = 0.42
 	else:
-		mat.albedo_color = Color(0.90, 0.88, 0.82)
-		mat.roughness = 0.18
-		mat.emission = Color(0.55, 0.52, 0.46)
-		mat.emission_energy_multiplier = 0.55
-	mat.metallic = 0.02
-	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.95 if wet else 0.75
-	mat.clearcoat_roughness = 0.04 if wet else 0.12
-	mat.rim_enabled = true
-	mat.rim = 0.85
-	mat.rim_tint = 1.0
-	mat.emission_enabled = true
+		mat.albedo_color = Color(0.40, 0.37, 0.33)
+		mat.roughness = 0.78
+	mat.metallic = 0.0
+	mat.emission_enabled = false
+	mat.rim_enabled = false
+	mat.clearcoat_enabled = false
 	return mat
+
+
+func _blend_from_current(requested: float) -> float:
+	if anim == null or not anim.is_playing():
+		return 0.0
+	if str(anim.current_animation) == "":
+		return 0.0
+	return requested
 
 
 func _force_opaque(node: Node) -> void:
