@@ -38,7 +38,13 @@ func launch(from: Vector3, velocity_in: Vector3, amb: Ambience = null) -> void:
 	global_position = from
 	_view = MeshInstance3D.new()
 	_view.mesh = PebbleMesh.mesh()
-	_view.material_override = BoyVisual.pebble_mat(false)
+	# Flight-only. The in-hand pebble keeps the shared dry material, which
+	# emission used to blow out into a white disc.
+	var flying := BoyVisual.pebble_mat(false).duplicate() as StandardMaterial3D
+	flying.roughness = 0.42
+	flying.metallic_specular = 0.48
+	_view.material_override = flying
+	_view.set_meta("dry_flight", flying)
 	_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_view)
 	_pool = _splash_pool()
@@ -170,7 +176,10 @@ func _integrate(dt: float) -> bool:
 	_alive += dt
 	var before := skips
 	var was_sinking := _sinking
-	rotate_x(velocity.length() * dt * 3.0)
+	# Flat spin, plus a small wobble so a face catches the sun.
+	var spin := velocity.length() * dt
+	rotate_object_local(Vector3.UP, spin * 5.5)
+	rotate_object_local(Vector3.RIGHT, spin * 1.15)
 	var stepped: Array = _step_state(global_position, velocity, skips, _sinking, dt)
 	global_position = stepped[0]
 	velocity = stepped[1]
@@ -178,8 +187,12 @@ func _integrate(dt: float) -> bool:
 	_sinking = bool(stepped[3])
 	if skips > before:
 		print("SKIP %d x=%.1f z=%.1f" % [skips, global_position.x, global_position.z])
-		if skips >= 1 and _view != null:
-			_view.material_override = BoyVisual.pebble_mat(true)
+		if skips >= 1 and _view != null and not bool(_view.get_meta("wet", false)):
+			var wet := BoyVisual.pebble_mat(true).duplicate() as StandardMaterial3D
+			wet.roughness = 0.28
+			wet.metallic_specular = 0.62
+			_view.material_override = wet
+			_view.set_meta("wet", true)
 		_skip_fx(Vector3(global_position.x, WATER_Y, global_position.z), false)
 	elif _sinking and not was_sinking:
 		_skip_fx(Vector3(global_position.x, WATER_Y, global_position.z), true)

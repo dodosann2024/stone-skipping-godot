@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;
 // v40 water colours, depth steps, breaker and lace. No discard.
 
 uniform float game_time = 0.0;
@@ -85,7 +85,23 @@ void vertex() {
 	VERTEX = v;
 }
 
-vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
+float _px(float cam) {
+	// Kept for the thin foam thread. The skip knots use _skip_mark instead,
+	// because a round world dot becomes a flat line at 8°.
+	return clamp(cam * 0.006, 0.08, 0.28);
+}
+
+// 1 inside a screen-round foam dot. The 8° eye foreshortens world Z by ~sin(8°),
+// so the mark is stretched along Z and stays a few pixels, smaller than the
+// gap to the next bounce. cam is the horizontal distance from the eye.
+float _skip_mark(vec2 p, vec2 at, float cam) {
+	float c = max(cam, 6.0);
+	vec2 d = p - at;
+	vec2 e = vec2(d.x / (c * 0.0042), d.y / (c * 0.020));
+	return exp(-dot(e, e));
+}
+
+vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col, float cam) {
 	if (r.w < 0.5) {
 		return col;
 	}
@@ -94,16 +110,16 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
 		return col;
 	}
 	float dist = length(p - r.xy);
-	// One bright crest and a soft inner ring. The hole stays deep blue so each bounce counts.
-	float rad = 0.28 + age * 1.45;
-	float fade = pow(1.0 - smoothstep(0.18, 3.3, age), 1.05);
-	float c0 = exp(-pow((dist - rad) / 0.20, 2.0)) * fade;
-	float c1 = exp(-pow((dist - rad * 0.55) / 0.14, 2.0)) * fade * 0.55;
-	float crest = max(c0, c1);
-	return mix(col, vec3(0.93, 0.98, 1.0), clamp(crest * 0.92, 0.0, 0.78));
+	float rad = 0.28 + age * 0.85;
+	float fade = pow(1.0 - smoothstep(0.12, 3.2, age), 1.05);
+	float w = max(_px(cam) * 0.55, 0.05);
+	// A thin crest only. The middle of the ring stays the deep water.
+	float crest = exp(-pow((dist - rad) / w, 2.0)) * fade;
+	float bead = _skip_mark(p, r.xy, cam) * fade * 0.9;
+	return mix(col, vec3(0.97, 0.99, 1.0), clamp(max(crest * 0.75, bead), 0.0, 0.94));
 }
 
-vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col) {
+vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col, float cam) {
 	vec2 ab = b - a;
 	float len2 = dot(ab, ab);
 	if (len2 < 0.09) {
@@ -111,18 +127,16 @@ vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col) {
 	}
 	float along = clamp(dot(p - a, ab) / len2, 0.0, 1.0);
 	float side = length(p - (a + ab * along));
-	float width = mix(0.52, 0.28, along);
-	float core = exp(-pow(side / (width * 0.42), 2.0));
-	float soft = exp(-pow(side / width, 2.0)) * 0.7;
-	// Lingering skim. Still readable past the later bounces, gone by about 4 s.
-	float fade = pow(1.0 - smoothstep(0.20, 4.2, age), 1.05);
-	float ends = smoothstep(0.0, 0.04, along) * (1.0 - smoothstep(0.90, 1.0, along));
-	ends = max(ends, 0.7);
-	float k = clamp((core * 0.95 + soft) * fade * ends, 0.0, 0.92);
-	return mix(col, vec3(0.97, 0.99, 0.98), k);
+	// A thread of foam between bounces, not a sheet that joins them.
+	float width = max(_px(cam) * 0.32, 0.05);
+	float core = exp(-pow(side / width, 2.0));
+	float fade = pow(1.0 - smoothstep(0.15, 4.0, age), 1.05);
+	float ends = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.88, 1.0, along));
+	float k = clamp(core * fade * max(ends, 0.35), 0.0, 0.42);
+	return mix(col, vec3(0.96, 0.99, 1.0), k);
 }
 
-vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col) {
+vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col, float cam) {
 	if (a.w < 0.5) {
 		return col;
 	}
@@ -131,48 +145,50 @@ vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col) {
 		dir = vec2(0.0, -1.0);
 	}
 	dir = normalize(dir);
-	// A short tail, not a sheet that joins the next bounce. The ring is what you count.
-	col = _foam_seg(p, a.xy - dir * 2.2, a.xy + dir * 0.35, t - a.z, col);
+	col = _foam_seg(p, a.xy - dir * 0.85, a.xy + dir * 0.12, t - a.z, col, cam);
 	float age = t - a.z;
-	float fade = pow(1.0 - smoothstep(0.15, 4.2, age), 1.05);
-	float rad = 0.42 + age * 1.15;
-	float knot = exp(-pow(length(p - a.xy) / 0.26, 2.0)) * fade;
-	float ring = exp(-pow((length(p - a.xy) - rad) / 0.14, 2.0)) * fade;
-	float mark = clamp(max(knot * 0.95, ring * 0.92), 0.0, 0.94);
-	return mix(col, vec3(0.96, 0.99, 1.0), mark);
+	float fade = pow(1.0 - smoothstep(0.05, 4.0, age), 1.02);
+	// One small ring. Kept well under the 4–6 m gap so bounces stay separate.
+	float rad = 0.42 + age * 0.72;
+	float dist = length(p - a.xy);
+	float w = max(_px(cam) * 0.45, 0.045);
+	float knot = _skip_mark(p, a.xy, cam) * fade;
+	float ring = exp(-pow((dist - rad) / w, 2.0)) * fade * 0.72;
+	float mark = clamp(max(knot, ring), 0.0, 0.96);
+	return mix(col, vec3(0.98, 1.0, 1.0), mark);
 }
 
-vec3 _join(vec2 p, float t, vec3 col, vec4 a, vec4 b) {
+vec3 _join(vec2 p, float t, vec3 col, vec4 a, vec4 b, float cam) {
 	if (a.w < 0.5 || b.w < 0.5) {
 		return col;
 	}
-	return _foam_seg(p, a.xy, b.xy, t - a.z, col);
+	return _foam_seg(p, a.xy, b.xy, t - a.z, col, cam);
 }
 
 
-vec3 skim_wake(vec2 p, float t, vec3 col) {
+vec3 skim_wake(vec2 p, float t, vec3 col, float cam) {
 	// Constant indices. The compatibility renderer rejects a loop index on a uniform array.
-	col = _point_wake(p, trail0, td0, t, col);
-	col = _point_wake(p, trail1, td1, t, col);
-	col = _point_wake(p, trail2, td2, t, col);
-	col = _point_wake(p, trail3, td3, t, col);
-	col = _point_wake(p, trail4, td4, t, col);
-	col = _point_wake(p, trail5, td5, t, col);
-	col = _point_wake(p, trail6, td6, t, col);
-	col = _point_wake(p, trail7, td7, t, col);
-	col = _join(p, t, col, trail0, trail1);
-	col = _join(p, t, col, trail1, trail2);
-	col = _join(p, t, col, trail2, trail3);
-	col = _join(p, t, col, trail3, trail4);
-	col = _join(p, t, col, trail4, trail5);
-	col = _join(p, t, col, trail5, trail6);
-	col = _join(p, t, col, trail6, trail7);
+	col = _point_wake(p, trail0, td0, t, col, cam);
+	col = _point_wake(p, trail1, td1, t, col, cam);
+	col = _point_wake(p, trail2, td2, t, col, cam);
+	col = _point_wake(p, trail3, td3, t, col, cam);
+	col = _point_wake(p, trail4, td4, t, col, cam);
+	col = _point_wake(p, trail5, td5, t, col, cam);
+	col = _point_wake(p, trail6, td6, t, col, cam);
+	col = _point_wake(p, trail7, td7, t, col, cam);
+	col = _join(p, t, col, trail0, trail1, cam);
+	col = _join(p, t, col, trail1, trail2, cam);
+	col = _join(p, t, col, trail2, trail3, cam);
+	col = _join(p, t, col, trail3, trail4, cam);
+	col = _join(p, t, col, trail4, trail5, cam);
+	col = _join(p, t, col, trail5, trail6, cam);
+	col = _join(p, t, col, trail6, trail7, cam);
 	// A short head on the stone itself, between the bounces.
 	vec2 vel = skim.zw;
 	float spd = length(vel);
 	if (spd > 1.2) {
 		vec2 dir = vel / spd;
-		col = _foam_seg(p, skim.xy - dir * 2.4, skim.xy + dir * 0.15, 0.12, col);
+		col = _foam_seg(p, skim.xy - dir * 1.6, skim.xy + dir * 0.12, 0.12, col, cam);
 	}
 	return col;
 }
@@ -271,23 +287,25 @@ void fragment() {
 	vec3 foam_col = mix(vec3(0.97, 0.99, 1.0), vec3(0.28, 0.34, 0.44), night_k);
 	col = mix(col, foam_col, foam * mix(0.92, 0.4, night_k));
 
-	// The 8° eye used to catch a white sheet just past the first splash.
-	// Keep the glint under the old caps, and quiet it in that near lane.
-	float lane = length(wpos.xz - vec2(0.0, -38.0));
-	float near_skip = 1.0 - smoothstep(5.0, 16.0, lane);
-	float glint = pow(max(dot(nw, normalize(vec3(0.35, 0.58, -0.73))), 0.0), 96.0);
-	float glint_k = 0.020 * (1.0 - near_skip * 0.92);
-	col += vec3(1.0, 0.97, 0.88) * glint * glint_k * (1.0 - night_k) * (1.0 - foam * 0.85);
-	float spark = pow(max(dot(nw, normalize(vec3(-0.52, 0.74, 0.22))), 0.0), 140.0);
-	col += vec3(1.0, 0.99, 0.94) * spark * 0.012 * (1.0 - night_k) * (1.0 - near_skip * 0.9);
+	// The sun sits behind the throw eye, so a sharp specular ran down the
+	// skip lane as a white bar. Specular is off. This shimmer is broad, and
+	// the tighter spark sits off to the side of the lane. Both stay under
+	// the old caps of 0.07 and 0.045.
+	float broad = pow(max(dot(nw, normalize(vec3(0.22, 0.90, -0.16))), 0.0), 16.0);
+	col += vec3(0.72, 0.86, 0.96) * broad * 0.034 * (1.0 - night_k) * (1.0 - foam * 0.7);
+	float off_lane = smoothstep(2.4, 8.0, abs(p.x - 0.3));
+	float spark = pow(max(dot(nw, normalize(vec3(0.78, 0.52, -0.24))), 0.0), 36.0);
+	col += vec3(1.0, 0.97, 0.90) * spark * 0.040 * off_lane * (1.0 - night_k) * (1.0 - foam * 0.8);
 	// After the lighting, so the ring stays a bright edge instead of a tint.
-	col = ripple_at(ripple0, p, t, col);
-	col = ripple_at(ripple1, p, t, col);
-	col = ripple_at(ripple2, p, t, col);
-	col = ripple_at(ripple3, p, t, col);
-	col = ripple_at(ripple4, p, t, col);
-	col = ripple_at(ripple5, p, t, col);
-	col = skim_wake(p, t, col);
+	// Distance is computed here. Helper functions cannot read the camera on this renderer.
+	float eye = length(p - CAMERA_POSITION_WORLD.xz);
+	col = ripple_at(ripple0, p, t, col, eye);
+	col = ripple_at(ripple1, p, t, col, eye);
+	col = ripple_at(ripple2, p, t, col, eye);
+	col = ripple_at(ripple3, p, t, col, eye);
+	col = ripple_at(ripple4, p, t, col, eye);
+	col = ripple_at(ripple5, p, t, col, eye);
+	col = skim_wake(p, t, col, eye);
 	col = guide_dot(guide0, p, col);
 	col = guide_dot(guide1, p, col);
 	col = guide_dot(guide2, p, col);
@@ -309,7 +327,8 @@ void fragment() {
 	alpha *= (1.0 - edge);
 	ALBEDO = col;
 	ALPHA = alpha;
-	// 0.12 roughness mirrored the sun into a white sheet from the 8° throw eye.
-	ROUGHNESS = mix(0.48, 0.72, foam);
-	SPECULAR = 0.16;
+	// High roughness, specular disabled. A low roughness mirrored the sun
+	// into a white column down the 8° throw lane.
+	ROUGHNESS = mix(0.86, 0.94, foam);
+	SPECULAR = 0.0;
 }

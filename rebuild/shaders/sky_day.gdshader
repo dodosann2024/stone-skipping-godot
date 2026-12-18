@@ -40,20 +40,37 @@ void sky() {
 	col = mix(col, vec3(0.90, 0.84, 0.74), lip * 0.14 * (1.0 - night_k));
 
 	if (up > 0.0) {
-		// The 8° camera frames only the first ~20° of sky. Keep the puffs round there.
-		vec2 uv = dir.xz / (up + 0.48);
-		float n = fbm(uv * 0.085 + vec2(1.4, 0.3));
-		float n2 = fbm(uv * 0.085 + vec2(5.2, 1.6));
-		float puff = smoothstep(0.40, 0.58, n);
-		float billow = smoothstep(0.46, 0.72, n2);
+		// The 8° throw eye frames roughly the first 25° above the horizon.
+		// dir.xz barely changes across that patch, so a low-frequency field
+		// was one flat value and the sky stayed a gradient. Azimuth and
+		// elevation put two or three cumulus masses in the framed band.
+		// Still the same sky() pass. No extra mesh.
+		float az = atan(dir.x, dir.z);
+		float elev = asin(clamp(up, -1.0, 1.0));
+		// Several masses across the ~40° the throw camera actually frames.
+		vec2 uv = vec2(az * 6.0, elev * 18.0);
+		float low_band = smoothstep(0.01, 0.045, up) * (1.0 - smoothstep(0.10, 0.24, up));
+		float high_band = smoothstep(0.07, 0.14, up) * (1.0 - smoothstep(0.24, 0.42, up));
+		float ridge = 0.5 + 0.5 * sin(az * 14.0 + elev * 22.0 + 0.6);
+		float mass_n = fbm(uv + vec2(1.6, 0.35));
+		float puff_n = fbm(uv * 1.8 + vec2(7.4, 2.8));
+		float high_n = fbm(uv * 0.7 + vec2(4.2, 11.0));
+		mass_n = mix(mass_n, ridge, 0.55);
+		float mass = smoothstep(0.48, 0.62, mass_n);
+		float puff = smoothstep(0.52, 0.66, puff_n);
+		float high = smoothstep(0.50, 0.64, high_n);
 		vec3 sun = normalize(sun_dir);
-		vec3 nrm = normalize(vec3(dir.x * 0.35, 0.85, dir.z * 0.35));
-		float lit = clamp(dot(nrm, sun) * 0.65 + 0.45, 0.0, 1.0);
-		vec3 cloud = mix(vec3(0.55, 0.68, 0.82), vec3(1.0, 0.97, 0.90), lit);
-		float mask = puff * (0.72 + 0.28 * billow);
-		mask *= smoothstep(0.0, 0.06, up);
-		mask *= (1.0 - night_k);
-		col = mix(col, cloud, clamp(mask, 0.0, 0.88));
+		vec3 nrm = normalize(vec3(dir.x * 0.35, 0.62 + up, dir.z * 0.35));
+		float lit = clamp(dot(nrm, sun) * 0.7 + 0.38, 0.0, 1.0);
+		vec3 shade = vec3(0.40, 0.55, 0.74);
+		vec3 light = vec3(1.0, 0.99, 0.97);
+		vec3 warm = vec3(1.0, 0.93, 0.82);
+		float day = 1.0 - night_k;
+		// Darker base, then a lit top, so the mass separates from the pale horizon.
+		col = mix(col, shade, clamp(mass * low_band, 0.0, 0.78) * day);
+		col = mix(col, light, clamp(puff * mass * low_band, 0.0, 0.88) * day);
+		col = mix(col, warm, clamp(puff * mass * low_band * smoothstep(0.62, 0.9, lit), 0.0, 0.35) * day);
+		col = mix(col, vec3(0.97, 0.98, 1.0), clamp(high * high_band, 0.0, 0.5) * day);
 	}
 
 	vec3 sdir = normalize(sun_dir);

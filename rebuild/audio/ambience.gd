@@ -75,23 +75,26 @@ func splash(skip: int = 1) -> void:
 func _plip_wav(index: int) -> AudioStreamWAV:
 	var rate := 22050
 	var sink := index == 0
-	var dur := 0.16 if sink else 0.10
+	var dur := 0.12 if sink else 0.052
 	var n := int(rate * dur)
 	var data := PackedByteArray()
 	data.resize(n * 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 70 + index
-	var freq := 240.0 if sink else (520.0 + float(index - 1) * 78.0)
+	# Each skip steps up by a clear interval. The attack is a short click, then a tone.
+	var freq := 190.0 if sink else (720.0 + float(index - 1) * 130.0)
 	var phase := 0.0
 	for i in n:
 		var t := float(i) / float(rate)
 		var u := t / dur
-		var glide := freq * (1.0 + (0.02 if sink else 0.09) * u)
+		var glide := freq * (1.0 + (0.01 if sink else 0.06) * u)
 		phase += TAU * glide / float(rate)
-		var env := exp(-t * (8.0 if sink else 22.0))
-		var tone := sin(phase) * (0.22 if sink else 0.55)
-		var fizz := (rng.randf() * 2.0 - 1.0) * exp(-t * (6.0 if sink else 36.0)) * (0.55 if sink else 0.28)
-		var s := (tone + fizz) * env
+		var attack := clampf(t / 0.0035, 0.0, 1.0)
+		var env := attack * exp(-t * (11.0 if sink else 46.0))
+		var tone := sin(phase) * (0.28 if sink else 0.74)
+		var click := (rng.randf() * 2.0 - 1.0) * exp(-t * 220.0) * 0.5
+		var fizz := (rng.randf() * 2.0 - 1.0) * exp(-t * (7.0 if sink else 55.0)) * (0.32 if sink else 0.10)
+		var s := (tone + click + fizz) * env
 		var v := int(clampf(s, -1.0, 1.0) * 28000.0)
 		data[i * 2] = v & 255
 		data[i * 2 + 1] = (v >> 8) & 255

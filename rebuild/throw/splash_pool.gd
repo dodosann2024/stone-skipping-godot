@@ -74,28 +74,31 @@ func burst(at: Vector3, plunk: bool, travel: Vector3 = Vector3(0, 0, -1), power:
 		var ang := lerpf(-1.2, 1.2, u)
 		if plunk:
 			ang = TAU * u
-		var lift := lerpf(1.7, 3.6, absf(sin(float(i) * 1.7))) * lerpf(0.7, 1.0, k)
-		var fwd_v := lerpf(0.4, 2.15, absf(cos(float(i) * 0.9))) * k
+		var lift := lerpf(2.1, 4.2, absf(sin(float(i) * 1.7))) * lerpf(0.72, 1.0, k)
+		var fwd_v := lerpf(0.35, 1.7, absf(cos(float(i) * 0.9))) * k
 		if plunk:
 			fwd_v *= 0.32
 			lift *= 0.75
 		var spread := side * sin(ang) * lerpf(0.7, 1.8, k)
 		var vel := dir * (cos(ang) * fwd_v) + Vector3.UP * lift + spread
-		var life := 1.15
+		var life := 0.58
 		drop.set_meta("life", life)
 		drop.set_meta("born", life)
 		drop.set_meta("vel", vel)
 		drop.set_meta("pin", false)
 		var mist := i >= n - 4 and not plunk
+		drop.set_meta("mist", mist)
 		var mat := drop.material_override as StandardMaterial3D
 		if mat != null:
-			mat.albedo_color = Color(0.94, 0.98, 1.0, 0.34) if mist else Color(0.95, 0.99, 1.0, 0.9)
+			mat.albedo_color = Color(0.94, 0.98, 1.0, 0.28) if mist else Color(0.98, 1.0, 1.0, 0.96)
 		var out := 0.05 + 0.03 * float(i % 3)
-		drop.global_position = at + dir * out + side * sin(ang) * 0.06 + Vector3(0, 0.06, 0)
+		drop.global_position = at + dir * out + side * sin(ang) * 0.05 + Vector3(0, 0.08, 0)
 		if mist:
-			drop.scale = Vector3(1.55, 1.05, 1.55) * lerpf(0.85, 1.1, k)
+			drop.scale = Vector3(1.2, 0.9, 1.2) * lerpf(0.8, 1.0, k)
 		else:
-			drop.scale = Vector3(lerpf(0.85, 1.2, k), lerpf(1.15, 1.7, k), lerpf(0.85, 1.2, k))
+			# Small bright beads. Distance scaling in _step_drop keeps the far ones countable.
+			drop.scale = Vector3(lerpf(0.7, 1.0, k), lerpf(1.05, 1.45, k), lerpf(0.7, 1.0, k))
+		drop.set_meta("base_s", drop.scale)
 
 
 func _crown(at: Vector3, dir: Vector3, side: Vector3, k: float, plunk: bool) -> void:
@@ -110,14 +113,14 @@ func _crown(at: Vector3, dir: Vector3, side: Vector3, k: float, plunk: bool) -> 
 	crown.set_meta("dir", dir)
 	crown.set_meta("side", side)
 	crown.set_meta("pk", k)
-	var h := lerpf(0.28, 0.48, k)
+	var h := lerpf(0.16, 0.28, k)
 	crown.set_meta("peak_h", h)
-	var wide := lerpf(0.38, 0.62, k)
+	var wide := lerpf(0.28, 0.42, k)
 	crown.scale = Vector3(wide, h / 0.7, wide)
 	_aim_crown(crown, at, dir, side, h)
 	var mat := crown.material_override as StandardMaterial3D
 	if mat != null:
-		mat.albedo_color = Color(0.94, 0.98, 1.0, 0.40)
+		mat.albedo_color = Color(0.96, 0.99, 1.0, 0.22)
 
 
 func _aim_crown(crown: MeshInstance3D, at: Vector3, dir: Vector3, side: Vector3, h: float) -> void:
@@ -148,11 +151,21 @@ func _step_drop(drop: MeshInstance3D, delta: float) -> void:
 	vel.y -= 9.8 * delta
 	drop.set_meta("vel", vel)
 	drop.global_position += vel * delta
+	var base: Vector3 = drop.get_meta("base_s", drop.scale)
+	var cam := get_viewport().get_camera_3d()
+	var reach := 1.0
+	if cam != null:
+		var dist := drop.global_position.distance_to(cam.global_position)
+		# A few pixels at the bounce. Capped so six skips do not merge into a cone.
+		reach = clampf(dist * 0.16, 1.25, 3.4)
+	drop.scale = base * reach
 	var mat := drop.material_override as StandardMaterial3D
 	if mat != null:
 		var u := 1.0 - clampf(life / maxf(born, 0.001), 0.0, 1.0)
+		var mist := bool(drop.get_meta("mist", false))
 		var c := mat.albedo_color
-		c.a = clampf((1.0 - u * u) * 0.82, 0.0, 0.82)
+		var peak := 0.32 if mist else 0.96
+		c.a = clampf((1.0 - smoothstep(0.45, 1.0, u)) * peak, 0.0, peak)
 		mat.albedo_color = c
 	if life <= 0.0 or drop.global_position.y < WATER_Y - 0.01:
 		_hide(drop)
@@ -178,7 +191,7 @@ func _step_crown(crown: MeshInstance3D, delta: float) -> void:
 	var mat := crown.material_override as StandardMaterial3D
 	if mat != null:
 		var c := mat.albedo_color
-		c.a = clampf(fade * lerpf(0.55, 0.88, k), 0.0, 0.9)
+		c.a = clampf(fade * lerpf(0.18, 0.34, k), 0.0, 0.38)
 		mat.albedo_color = c
 	if life <= 0.0:
 		_hide(crown)
