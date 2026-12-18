@@ -40,6 +40,7 @@ func _process(delta: float) -> void:
 		var incidence := absf(velocity.y) / maxf(flat, 0.2)
 		if incidence < 0.62 and flat > 2.4 and skips < 12:
 			skips += 1
+			print("SKIP %d" % skips)
 			next.y = WATER_Y + 0.02
 			velocity.y = absf(velocity.y) * 0.38 + 0.45
 			velocity.x *= 0.90
@@ -66,7 +67,10 @@ func _crumb(delta: float) -> void:
 	if _pool == null or _sinking or _alive >= 2.0 or _next_crumb > 0.0:
 		return
 	_next_crumb = 0.02
-	_pool.crumb(global_position)
+	var at := global_position
+	if at.y < 0.4:
+		at.y = WATER_Y
+	_pool.crumb(at)
 
 
 func _skip_fx(at: Vector3, plunk: bool) -> void:

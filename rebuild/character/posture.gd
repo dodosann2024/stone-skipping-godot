@@ -108,11 +108,11 @@ func _process_modification_with_delta(delta: float) -> void:
 func _seat_clear(skel: Skeleton3D) -> void:
 	# The sit clip leaves the shin against the front slat. A small straighten
 	# swings the calf forward of that lip. The foot bone cancels it so the sole stays flat.
-	var swing := 0.4
+	var swing := 0.48
 	for side in 2:
 		if _up[side] >= 0:
 			var up := skel.get_bone_pose(_up[side])
-			up.basis = up.basis * Basis(Vector3.RIGHT, -0.22)
+			up.basis = up.basis * Basis(Vector3.RIGHT, -0.26)
 			skel.set_bone_pose(_up[side], up)
 		if _knee[side] >= 0:
 			var kn := skel.get_bone_pose(_knee[side])

@@ -79,7 +79,7 @@ func note(delta: float, walking: bool) -> void:
 	var peak := 0.0
 	for sample in all_ms:
 		peak = maxf(peak, sample)
-	label.text = "v49\n帧 %.1f ms  最高 %.0f\nwalk p95 %.1f ms  n=%d\n图元 %d  绘制 %d+%d" % [ms, peak, p95, walk_ms.size(), vis_pr, vis_dc, sh_dc]
+	label.text = "v50\n帧 %.1f ms  最高 %.0f\nwalk p95 %.1f ms  n=%d\n图元 %d  绘制 %d+%d" % [ms, peak, p95, walk_ms.size(), vis_pr, vis_dc, sh_dc]
 	var text_size := label.get_minimum_size()
 	panel.size = text_size + Vector2(16, 14)
 	_peak_phys = maxf(_peak_phys, phys)

@@ -1327,30 +1327,33 @@ func _wind_mat(amp: float) -> ShaderMaterial:
 
 func _meadow() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 49
+	rng.seed = 50
 	var grass: Array[Vector3] = []
 	var flowers: Array[Vector3] = []
 	var bench := Vector2(3.2, 2.2)
 	var x := -9.2
-	while x <= 9.6 and grass.size() < 1200:
+	# Wider clumps. Far from the bench the grid opens up so the walk-back stays under 93k.
+	while x <= 9.6 and grass.size() < 520:
 		var near_col := absf(x - bench.x) < 3.8
 		var z := -3.2
-		while z <= 13.2 and grass.size() < 1200:
+		while z <= 13.2 and grass.size() < 520:
 			var near := Vector2(x, z).distance_to(bench) < 3.6
-			var jx := x + rng.randf_range(-0.1, 0.1)
-			var jz := z + rng.randf_range(-0.1, 0.1)
-			if _grass_spot_ok(jx, jz) and (near or rng.randf() < 0.72):
+			var jx := x + rng.randf_range(-0.12, 0.12)
+			var jz := z + rng.randf_range(-0.12, 0.12)
+			if _grass_spot_ok(jx, jz) and (near or rng.randf() < 0.48):
 				var p := Vector3(jx, IslandData.height_at(jx, jz) + 0.012, jz)
 				grass.append(p)
-				if flowers.size() < 150 and rng.randf() < (0.18 if near else 0.05):
-					flowers.append(p + Vector3(rng.randf_range(-0.05, 0.05), 0.0, rng.randf_range(-0.05, 0.05)))
-			z += 0.34 if near else 0.52
-		x += 0.34 if near_col else 0.52
-	print("MEADOW grass=%d flowers=%d" % [grass.size(), flowers.size()])
-	_grass_mat = _wind_mat(0.05)
-	_flower_mat = _wind_mat(0.028)
-	_scatter_wind(grass, _tuft_mesh(), _grass_mat, 49)
-	_scatter_wind(flowers, _flower_mesh(), _flower_mat, 53)
+				if flowers.size() < 84 and rng.randf() < (0.2 if near else 0.045):
+					flowers.append(p + Vector3(rng.randf_range(-0.08, 0.08), 0.0, rng.randf_range(-0.08, 0.08)))
+			z += 0.48 if near else 1.05
+		x += 0.48 if near_col else 1.05
+	var gtris := 18
+	var ftris := 20
+	print("MEADOW grass=%d flowers=%d tris=%d" % [grass.size(), flowers.size(), grass.size() * gtris + flowers.size() * ftris])
+	_grass_mat = _wind_mat(0.055)
+	_flower_mat = _wind_mat(0.02)
+	_scatter_wind(grass, _tuft_mesh(), _grass_mat, 50, false)
+	_scatter_wind(flowers, _flower_mesh(), _flower_mat, 53, true)
 
 
 func _grass_spot_ok(x: float, z: float) -> bool:
@@ -1372,52 +1375,96 @@ func _grass_spot_ok(x: float, z: float) -> bool:
 func _tuft_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cols: Array[Color] = [Color(0.32, 0.55, 0.24), Color(0.44, 0.66, 0.3), Color(0.24, 0.46, 0.18)]
+	var base := Color(0.14, 0.27, 0.1)
+	var mid := Color(0.28, 0.42, 0.16)
+	var tip := Color(0.62, 0.74, 0.34)
+	# Three broad arcs, three segments, so the close camera reads a curve.
 	for i in 3:
-		var yaw := float(i) * 1.05 + 0.15
-		var c := cos(yaw)
-		var s := sin(yaw)
-		var h := 0.18 + float(i) * 0.04
-		var w := 0.016
-		var lean := 0.035 + float(i) * 0.012
-		var root_l := Vector3(-s * w, 0.0, c * w)
-		var root_r := Vector3(s * w, 0.0, -c * w)
-		var tip := Vector3(c * lean, h, s * lean)
-		var tip_l := tip + Vector3(-s * w * 0.28, 0.0, c * w * 0.28)
-		var tip_r := tip + Vector3(s * w * 0.28, 0.0, -c * w * 0.28)
-		_blade(st, root_l, root_r, tip_l, tip_r, cols[i])
+		var yaw := float(i) * 1.15 + 0.2
+		var h := 0.2 + float(i) * 0.035
+		var curl := 0.09 + float(i) * 0.02
+		var width := 0.07 - float(i) * 0.008
+		_arc_blade(st, yaw, h, width, curl, base, mid, tip)
 	return st.commit()
 
 
 func _flower_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var leaf := Color(0.36, 0.62, 0.32)
-	for i in 3:
-		var yaw := float(i) * TAU / 3.0
+	var leaf := Color(0.22, 0.4, 0.16)
+	var leaf_tip := Color(0.4, 0.58, 0.26)
+	for i in 2:
+		var yaw := float(i) * 2.2 + 0.4
 		var dir := Vector3(cos(yaw), 0.0, sin(yaw))
-		var side := Vector3(-dir.z, 0.0, dir.x) * 0.045
-		var tip := dir * 0.09 + Vector3(0, 0.02, 0)
-		_blade(st, side, -side, tip + side * 0.2, tip - side * 0.2, leaf)
-	var petal := Color(0.94, 0.62, 0.58)
-	var stem := Vector3(0, 0.11, 0)
-	_blade(st, Vector3(-0.02, 0.04, 0), Vector3(0.02, 0.04, 0), stem + Vector3(-0.028, 0.045, 0), stem + Vector3(0.028, 0.05, 0), petal)
-	_blade(st, Vector3(0, 0.04, -0.02), Vector3(0, 0.04, 0.02), stem + Vector3(0, 0.05, -0.026), stem + Vector3(0, 0.045, 0.028), Color(0.96, 0.86, 0.62))
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		var a := side * 0.012
+		var b := -side * 0.012
+		var tip := dir * 0.055 + Vector3(0, 0.012, 0)
+		_grad_quad(st, a, b, tip + side * 0.16, tip - side * 0.16, leaf, leaf_tip, 0.0, 0.35)
+	var stem_c := Color(0.24, 0.4, 0.16)
+	_grad_quad(st, Vector3(-0.006, 0.0, 0.0), Vector3(0.006, 0.0, 0.0), Vector3(-0.005, 0.07, 0.0), Vector3(0.005, 0.07, 0.0), stem_c, stem_c.lightened(0.08), 0.0, 0.3)
+	var cream := Color(0.97, 0.95, 0.88)
+	var warm := Color(0.93, 0.88, 0.72)
+	for i in 5:
+		var yaw := float(i) * TAU / 5.0
+		var dir := Vector3(cos(yaw), 0.0, sin(yaw))
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		var root := Vector3(0, 0.078, 0) + dir * 0.008
+		var tip := Vector3(0, 0.108, 0) + dir * 0.062
+		var half := side * 0.02
+		_grad_quad(st, root + side * 0.008, root - side * 0.008, tip + half, tip - half, warm, cream, 0.4, 1.0)
+	var yolk := Color(0.96, 0.72, 0.16)
+	var top := Vector3(0, 0.1, 0)
+	var cy := 0.078
+	var cr := 0.016
+	for i in 4:
+		var a0 := TAU * float(i) / 4.0
+		var a1 := TAU * float(i + 1) / 4.0
+		var p0 := Vector3(cos(a0) * cr, cy, sin(a0) * cr)
+		var p1 := Vector3(cos(a1) * cr, cy, sin(a1) * cr)
+		_grad_tri(st, p0, p1, top, yolk, 0.45)
 	return st.commit()
 
 
-func _blade(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+func _arc_blade(st: SurfaceTool, yaw: float, height: float, width: float, curl: float, c0: Color, c1: Color, c2: Color) -> void:
+	var c := cos(yaw)
+	var s := sin(yaw)
+	var fwd := Vector3(c, 0.0, s)
+	var side := Vector3(-s, 0.0, c)
+	var p0 := Vector3.ZERO
+	var p1 := fwd * (curl * 0.22) + Vector3(0, height * 0.38, 0)
+	var p2 := fwd * (curl * 0.62) + Vector3(0, height * 0.72, 0)
+	var p3 := fwd * curl + Vector3(0, height * 0.9, 0)
+	p3.y -= height * 0.08
+	var cm := c0.lerp(c1, 0.45)
+	_grad_quad(st, p0 + side * width, p0 - side * width, p1 + side * width * 0.72, p1 - side * width * 0.72, c0, cm, 0.0, 0.34)
+	_grad_quad(st, p1 + side * width * 0.72, p1 - side * width * 0.72, p2 + side * width * 0.4, p2 - side * width * 0.4, cm, c1, 0.34, 0.68)
+	_grad_quad(st, p2 + side * width * 0.4, p2 - side * width * 0.4, p3 + side * width * 0.1, p3 - side * width * 0.1, c1, c2, 0.68, 1.0)
+
+
+func _grad_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, c_root: Color, c_tip: Color, v0: float, v1: float) -> void:
 	var n := (b - a).cross(c - a)
 	if n.length_squared() < 1e-10:
 		n = Vector3.UP
 	else:
 		n = n.normalized()
-	_wind_vert(st, a, n, col, 0.0)
-	_wind_vert(st, b, n, col, 0.0)
-	_wind_vert(st, c, n, col, 1.0)
-	_wind_vert(st, b, n, col, 0.0)
-	_wind_vert(st, d, n, col, 1.0)
-	_wind_vert(st, c, n, col, 1.0)
+	_wind_vert(st, a, n, c_root, v0)
+	_wind_vert(st, b, n, c_root, v0)
+	_wind_vert(st, c, n, c_tip, v1)
+	_wind_vert(st, b, n, c_root, v0)
+	_wind_vert(st, d, n, c_tip, v1)
+	_wind_vert(st, c, n, c_tip, v1)
+
+
+func _grad_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color, v: float) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() < 1e-10:
+		n = Vector3.UP
+	else:
+		n = n.normalized()
+	_wind_vert(st, a, n, col, v)
+	_wind_vert(st, b, n, col, v)
+	_wind_vert(st, c, n, col.lightened(0.08), minf(v + 0.2, 1.0))
 
 
 func _wind_vert(st: SurfaceTool, p: Vector3, n: Vector3, col: Color, v: float) -> void:
@@ -1427,7 +1474,7 @@ func _wind_vert(st: SurfaceTool, p: Vector3, n: Vector3, col: Color, v: float) -
 	st.add_vertex(p)
 
 
-func _scatter_wind(spots: Array[Vector3], mesh: Mesh, mat: Material, seed_n: int) -> void:
+func _scatter_wind(spots: Array[Vector3], mesh: Mesh, mat: Material, seed_n: int, tilt: bool = false) -> void:
 	if spots.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -1438,10 +1485,13 @@ func _scatter_wind(spots: Array[Vector3], mesh: Mesh, mat: Material, seed_n: int
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_n
 	for i in spots.size():
-		var s := rng.randf_range(0.78, 1.22)
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, rng.randf_range(0.82, 1.18), s))
+		var s := rng.randf_range(0.86, 1.28)
+		var b := Basis(Vector3.UP, rng.randf() * TAU)
+		if tilt:
+			b = b * Basis(Vector3.RIGHT, rng.randf_range(-0.22, 0.08))
+		b = b.scaled(Vector3(s, rng.randf_range(0.84, 1.16), s))
 		mm.set_instance_transform(i, Transform3D(b, spots[i]))
-		mm.set_instance_color(i, Color(rng.randf_range(0.88, 1.06), rng.randf_range(0.92, 1.08), rng.randf_range(0.86, 1.02)))
+		mm.set_instance_color(i, Color(rng.randf_range(0.9, 1.06), rng.randf_range(0.94, 1.08), rng.randf_range(0.88, 1.02)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = mat

@@ -24,6 +24,8 @@ var _swing_dist_from := 6.0
 var _swing_t := 1.0
 var _swung_flip := false
 var _near_sphere: SphereShape3D
+var _near_query: PhysicsShapeQueryParameters3D
+var _throw_noted := false
 var _still := 0.0
 var _ray: PhysicsRayQueryParameters3D
 var _point: PhysicsPointQueryParameters3D
@@ -74,9 +76,10 @@ func _process(delta: float) -> void:
 		want = 5.2
 		yaw = lerp_angle(yaw, player.face_yaw + PI * 0.5, 1.0 - exp(-delta * 5.0))
 	elif framing == "throw":
-		# In front of his face, on the dock centerline, high enough to clear the posts.
-		want = 4.4
-		yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * 3.4))
+		# Slight three-quarter from the open side of the tee. The lantern sits
+		# on +X, so the eye stays on -X and does not look through it.
+		want = 5.05
+		yaw = lerp_angle(yaw, player.face_yaw - 0.36, 1.0 - exp(-delta * 3.4))
 	elif framing == "seat" or framing == "lie":
 		# Open side of the bench, never through the backrest. 3–4 m, 35° down.
 		var goal := 4.0 if framing == "lie" else (2.5 if tight else 3.6)
@@ -111,8 +114,12 @@ func _process(delta: float) -> void:
 	# in the same frame eats the drag.
 	if not looking:
 		var pitch_goal := deg_to_rad(40.0) if hold_pitch else Constants.CAM_PITCH
+		if framing == "throw":
+			pitch_goal = deg_to_rad(31.0)
 		pitch = lerpf(pitch, pitch_goal, 1.0 - exp(-delta * 2.8))
 	pitch = clampf(pitch, deg_to_rad(30.0), deg_to_rad(40.0))
+	var fov_goal := 56.0 if framing == "throw" else 48.0
+	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 5.0))
 	var chest := _chest()
 	var arm := _arm_dir()
 	var rest_view := framing == "seat" or framing == "lie"
@@ -152,6 +159,29 @@ func _process(delta: float) -> void:
 		pos = _outside_boy(chest, pos)
 	if pos.y < 1.22:
 		pos.y = 1.22
+	if framing == "throw":
+		# High three-quarter, just off the open side of the tee. The look ray
+		# sits on the near water so the boy stays low in the portrait and the
+		# skips stay on the sea, while the view pitch stays inside 30–40°.
+		var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
+		var side := Vector3(fwd.z, 0.0, -fwd.x)
+		var chest_now := _chest()
+		pos = chest_now - fwd * 4.15 + side * 0.9 + Vector3(0, 6.35, 0)
+		pos = _keep_clear(chest_now, pos)
+		look = chest_now + fwd * 5.2 + Vector3(0, -1.15, 0)
+		var flat := Vector3(look.x - pos.x, 0.0, look.z - pos.z)
+		var view_pitch := atan2(pos.y - look.y, maxf(flat.length(), 0.01))
+		if view_pitch < deg_to_rad(31.0):
+			look.y -= 0.4
+		elif view_pitch > deg_to_rad(39.0):
+			look.y += 0.3
+		if not _throw_noted:
+			flat = Vector3(look.x - pos.x, 0.0, look.z - pos.z)
+			view_pitch = atan2(pos.y - look.y, maxf(flat.length(), 0.01))
+			print("THROW_PITCH deg=%.1f" % rad_to_deg(view_pitch))
+			_throw_noted = true
+	else:
+		_throw_noted = false
 	# The Camera3D stays at the rig origin. A leftover local offset is how the
 	# eye ended up inside the hat.
 	cam.position = Vector3.ZERO
@@ -263,6 +293,24 @@ func _keep_clear(chest: Vector3, pos: Vector3) -> Vector3:
 			pos.y = 1.22
 		if not moved:
 			break
+	# The audit is a 1.2 m sphere. Rays along eight headings can miss a capsule it still overlaps.
+	if _near_sphere == null:
+		_near_sphere = SphereShape3D.new()
+		_near_sphere.radius = 1.2
+		_near_query = PhysicsShapeQueryParameters3D.new()
+		_near_query.shape = _near_sphere
+		_near_query.collision_mask = Constants.LAYER_BLOCK | Constants.LAYER_PROP
+	if player != null:
+		_near_query.exclude = [player.get_rid()]
+	for _i in 3:
+		_near_query.transform = Transform3D(Basis(), pos)
+		if space.intersect_shape(_near_query, 1).is_empty():
+			break
+		var toward := chest - pos
+		if toward.length_squared() < 0.04:
+			break
+		pos += toward.normalized() * 0.6
+		pos.y = maxf(pos.y, 1.22)
 	return pos
 
 

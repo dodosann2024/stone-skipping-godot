@@ -76,6 +76,26 @@ void fragment() {
 		grass_c = mix(grass_c, vec3(0.11, 0.22, 0.09), vnoise(p * 2.4));
 		c = mix(sand_c, grass_c, sand);
 		float shore_line = -(island_r(-1.5707963) - 3.2);
+		// Painterly meadow so the sheet between clumps matches the grass bases.
+		float sunlit = smoothstep(0.42, 0.8, vnoise(p * 0.46));
+		c = mix(c, c * vec3(1.14, 1.08, 0.8), sunlit * sand * 0.4);
+		float cool = smoothstep(0.52, 0.84, vnoise(p * 0.31 + vec2(8.2, 1.7)));
+		c = mix(c, c * vec3(0.8, 0.94, 0.86), cool * sand * 0.26);
+		float clover = smoothstep(0.66, 0.86, vnoise(p * 1.48 + vec2(3.1, 7.4)));
+		clover *= smoothstep(0.38, 0.74, vnoise(p * 2.9 + vec2(1.4, 5.2)));
+		c = mix(c, vec3(0.13, 0.34, 0.14), clover * sand * 0.72);
+		float fleck = smoothstep(0.76, 0.93, vnoise(p * 7.4)) * clover;
+		c = mix(c, vec3(0.5, 0.66, 0.3), fleck * sand * 0.5);
+		float moss = exp(-dot(p - vec2(3.2, 2.2), p - vec2(3.2, 2.2)) * 0.2);
+		vec2 ta = vec2(-2.3, shore_line + 6.6);
+		vec2 tb = vec2(2.3, shore_line + 7.4);
+		vec2 tc = vec2(3.6, shore_line + 4.2);
+		vec2 td = vec2(-3.4, shore_line + 5.4);
+		moss += exp(-dot(p - ta, p - ta) * 0.5);
+		moss += exp(-dot(p - tb, p - tb) * 0.5);
+		moss += exp(-dot(p - tc, p - tc) * 0.55);
+		moss += exp(-dot(p - td, p - td) * 0.55);
+		c = mix(c, c * vec3(0.64, 0.8, 0.7), clamp(moss, 0.0, 1.0) * sand * 0.5);
 		float path = (1.0 - smoothstep(0.4, 2.1, abs(p.x))) * smoothstep(shore_line - 0.4, shore_line + 0.6, p.y) * (1.0 - smoothstep(shore_line + 8.0, shore_line + 14.0, p.y));
 		vec3 dirt = vec3(0.40, 0.30, 0.16);
 		dirt = mix(dirt, vec3(0.32, 0.24, 0.13), vnoise(p * 1.3));
