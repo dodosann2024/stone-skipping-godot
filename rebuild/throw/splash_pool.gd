@@ -16,20 +16,20 @@ var _ki := 0
 
 func _ready() -> void:
 	var drop_mesh := SphereMesh.new()
-	drop_mesh.radius = 0.038
-	drop_mesh.height = 0.07
+	drop_mesh.radius = 0.055
+	drop_mesh.height = 0.13
 	drop_mesh.radial_segments = 6
 	drop_mesh.rings = 3
 	var crumb_mesh := SphereMesh.new()
-	crumb_mesh.radius = 0.012
-	crumb_mesh.height = 0.024
+	crumb_mesh.radius = 0.026
+	crumb_mesh.height = 0.04
 	crumb_mesh.radial_segments = 6
 	crumb_mesh.rings = 3
 	var col_mesh := CylinderMesh.new()
-	col_mesh.top_radius = 0.015
-	col_mesh.bottom_radius = 0.07
-	col_mesh.height = 0.72
-	col_mesh.radial_segments = 7
+	col_mesh.top_radius = 0.05
+	col_mesh.bottom_radius = 0.22
+	col_mesh.height = 1.8
+	col_mesh.radial_segments = 8
 	var disc_small := CylinderMesh.new()
 	disc_small.top_radius = 0.07
 	disc_small.bottom_radius = 0.07
@@ -47,8 +47,8 @@ func _ready() -> void:
 		disc.set_meta("foam", disc_foam)
 		disc.set_meta("inner", disc_inner)
 		_discs.append(disc)
-	for i in 3:
-		_cols.append(_hide(_node(col_mesh, Color(0.97, 0.99, 1.0, 0.85), true)))
+	for i in 8:
+		_cols.append(_hide(_node(col_mesh, Color(1.0, 1.0, 1.0, 0.92), true)))
 
 
 func flash(at: Vector3) -> void:
@@ -83,10 +83,10 @@ func burst(at: Vector3, plunk: bool) -> void:
 		var rise := 2.4
 		var out := 3.6
 		if not plunk:
-			# A flat crown of white droplets, then a few that kick higher.
-			rise = 0.7 if i < 12 else 1.9
-			out = 5.2 if i < 12 else 2.2
-			ring = 0.20 if i < 12 else 0.08
+			# A crown of droplets, then a few that shoot up with the plume.
+			rise = 1.55 if i < 10 else 3.6
+			out = 2.4 if i < 10 else 1.1
+			ring = 0.11 if i < 10 else 0.035
 		drop.set_meta("life", 0.42)
 		drop.set_meta("born", 0.42)
 		drop.set_meta("vel", Vector3(cos(ang) * ring * out, rise, sin(ang) * ring * out))
@@ -103,25 +103,60 @@ func burst(at: Vector3, plunk: bool) -> void:
 		col.set_meta("born", 0.55)
 		col.set_meta("vel", Vector3(0, 0.35, 0))
 		col.set_meta("pin", false)
+		col.set_meta("plume", false)
 		_restore(col, 0.85)
-		col.global_position = at + Vector3(0, 0.36, 0)
+		col.scale = Vector3(0.65, 0.5, 0.65)
+		col.global_position = at + Vector3(0, 0.42, 0)
 	else:
-		var glint := _pin(at, 0.05, Color(1.0, 0.98, 0.88, 0.95), 0.16, false)
-		glint.set_meta("grow", 5.2)
-		var inner := _pin(at, 0.28, Color(1.0, 1.0, 1.0, 0.95), 0.85, true)
+		_plume(at)
+		var glint := _pin(at, 0.05, Color(1.0, 0.98, 0.88, 0.95), 0.18, false)
+		glint.set_meta("grow", 5.6)
+		var inner := _pin(at, 0.22, Color(1.0, 1.0, 1.0, 0.98), 0.95, true)
 		inner.mesh = inner.get_meta("inner")
-		inner.set_meta("grow", 4.2)
-		var outer := _pin(at, 0.34, Color(0.97, 0.99, 1.0, 0.82), 1.15, true)
-		outer.set_meta("grow", 6.4)
+		inner.set_meta("grow", 5.0)
+		var outer := _pin(at, 0.36, Color(0.98, 0.99, 1.0, 0.9), 1.25, true)
+		outer.set_meta("grow", 7.2)
 
 
-func crumb(at: Vector3) -> void:
+func crumb(at: Vector3, vel: Vector3 = Vector3.ZERO) -> void:
 	var bit := _take(_crumbs, _ki)
 	_ki = (_ki + 1) % _crumbs.size()
-	bit.set_meta("life", 0.4)
+	bit.set_meta("life", 0.7)
+	bit.set_meta("born", 0.7)
 	bit.set_meta("pin", false)
-	_restore(bit, 0.42)
-	bit.global_position = at
+	_restore(bit, 0.9)
+	var mat := bit.material_override as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color = Color(1.0, 1.0, 1.0, 0.9)
+	bit.global_position = Vector3(at.x, WATER_Y + 0.03, at.z)
+	var flat := Vector3(vel.x, 0.0, vel.z)
+	if flat.length() > 0.4:
+		bit.look_at(bit.global_position + flat.normalized(), Vector3.UP)
+	# Flat bright streak lying on the water, long axis along the skip.
+	bit.scale = Vector3(0.55, 0.22, 2.4)
+
+
+func _plume(at: Vector3) -> void:
+	_one_plume(at, 1.0)
+	_one_plume(at, 0.62)
+
+
+func _one_plume(at: Vector3, k: float) -> void:
+	var col := _take(_cols, _ci)
+	_ci = (_ci + 1) % _cols.size()
+	col.set_meta("life", 1.35)
+	col.set_meta("born", 1.35)
+	col.set_meta("pin", true)
+	col.set_meta("plume", true)
+	col.set_meta("at", at)
+	col.set_meta("pk", k)
+	col.set_meta("peak", 0.96 if k > 0.8 else 0.72)
+	_restore(col, float(col.get_meta("peak")))
+	var mat := col.material_override as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color = Color(1.0, 1.0, 1.0, float(col.get_meta("peak")))
+	col.scale = Vector3(1.0, 0.2, 1.0)
+	col.global_position = Vector3(at.x, WATER_Y + 0.16, at.z)
 
 
 func _process(delta: float) -> void:
@@ -169,16 +204,31 @@ func _step(drop: MeshInstance3D, delta: float, move: bool) -> void:
 	var born := float(drop.get_meta("born", 0.4))
 	if bool(drop.get_meta("pin", false)):
 		var mat := drop.material_override as StandardMaterial3D
-		if mat != null and born > 0.0:
+		var u := 1.0 - clampf(life / maxf(born, 0.001), 0.0, 1.0)
+		if bool(drop.get_meta("plume", false)):
+			# Shoots up off the contact, then collapses. Bottom stays on the water.
+			var pk := float(drop.get_meta("pk", 1.0))
+			var h := sin(minf(u * 1.15, 1.0) * PI) * pk
+			h = maxf(h, 0.04)
+			var wide := 1.35 if pk < 0.8 else 1.0
+			drop.scale = Vector3((1.0 + u * 0.55) * wide, h, (1.0 + u * 0.55) * wide)
+			var at: Vector3 = drop.get_meta("at", drop.global_position)
+			var mesh_h := 1.8
+			drop.global_position = Vector3(at.x, WATER_Y + h * mesh_h * 0.5, at.z)
+			if mat != null:
+				var c := mat.albedo_color
+				c.a = clampf(1.0 - u * u, 0.0, 1.0) * float(drop.get_meta("peak", 0.95))
+				mat.albedo_color = c
+		elif mat != null and born > 0.0:
 			var c := mat.albedo_color
 			c.a = clampf(life / born, 0.0, 1.0) * float(drop.get_meta("peak", 0.7))
 			mat.albedo_color = c
 			var grow := float(drop.get_meta("grow", 0.0))
 			if grow > 0.0:
-				var u := 1.0 - clampf(life / born, 0.0, 1.0)
 				var s := 1.0 + u * grow
 				drop.scale = Vector3(s, 1.0, s)
 		if life <= 0.0:
+			drop.set_meta("plume", false)
 			_hide(drop)
 		return
 	if move:
@@ -243,4 +293,5 @@ func _node(mesh: Mesh, col: Color, alpha: bool) -> MeshInstance3D:
 func _hide(node: MeshInstance3D) -> MeshInstance3D:
 	node.visible = false
 	node.scale = Vector3.ONE
+	node.set_meta("plume", false)
 	return node

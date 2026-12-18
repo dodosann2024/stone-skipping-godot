@@ -770,6 +770,7 @@ func _throw() -> void:
 	var sea := Vector3(0, 0, -1)
 	player.face_yaw = atan2(-sea.x, -sea.z)
 	player.rotation.y = player.face_yaw
+	print("THROW_FACE yaw=%.3f crouch=%d" % [player.face_yaw, 1 if _crouch else 0])
 	player.boy.arm.start(_crouch)
 
 

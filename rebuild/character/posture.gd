@@ -67,8 +67,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var depth := _crouch * clampf(1.0 - gait * 1.5, 0.0, 1.0)
 	if _hips >= 0 and depth > 0.004:
 		var hp := skel.get_bone_pose(_hips)
-		# 0.34 m in the world. The old 0.18 m still read as a stand from behind.
-		hp.origin.y -= (0.34 * depth) / Constants.MODEL_SCALE
+		# 0.30 m in the world. 0.34 folded the thigh out through the shorts cuff
+		# on the deep crouch. 0.18 still read as a stand from behind.
+		hp.origin.y -= (0.30 * depth) / Constants.MODEL_SCALE
 		skel.set_bone_pose(_hips, hp)
 	if _spine >= 0:
 		var sp := skel.get_bone_pose(_spine)
@@ -95,12 +96,13 @@ func _process_modification_with_delta(delta: float) -> void:
 		for side in 2:
 			if _up[side] < 0 or _knee[side] < 0:
 				continue
-			var splay := 0.32 * depth * (1.0 if side == 0 else -1.0)
+			# Knees a little wider and less jackknifed, so the thigh stays inside the cuff.
+			var splay := 0.46 * depth * (1.0 if side == 0 else -1.0)
 			var up := skel.get_bone_pose(_up[side])
-			up.basis = up.basis * Basis(Vector3.RIGHT, 1.05 * depth) * Basis(Vector3.FORWARD, splay)
+			up.basis = up.basis * Basis(Vector3.RIGHT, 0.82 * depth) * Basis(Vector3.FORWARD, splay)
 			skel.set_bone_pose(_up[side], up)
 			var kn := skel.get_bone_pose(_knee[side])
-			kn.basis = kn.basis * Basis(Vector3.RIGHT, -1.35 * depth)
+			kn.basis = kn.basis * Basis(Vector3.RIGHT, -1.02 * depth)
 			skel.set_bone_pose(_knee[side], kn)
 		skel.force_update_all_bone_transforms()
 

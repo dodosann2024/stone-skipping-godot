@@ -152,7 +152,7 @@ func _crumb(delta: float) -> void:
 	var at := global_position
 	if at.y < 0.4:
 		at.y = WATER_Y
-	_pool.crumb(at)
+	_pool.crumb(at, velocity)
 
 
 func _skip_fx(at: Vector3, plunk: bool) -> void:

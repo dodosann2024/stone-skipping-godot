@@ -68,14 +68,14 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
 	float rad = 0.55 + age * 2.15;
 	float band = abs(dist - rad);
 	// Crisp leading edge, a softer shoulder, and a second ring inside it.
-	float edge = exp(-band * band / 0.018);
-	float soft = exp(-band * band / 0.07) * 0.5;
+	float edge = exp(-band * band / 0.034);
+	float soft = exp(-band * band / 0.09) * 0.55;
 	float rad2 = max(rad * 0.62, 0.12);
 	float band2 = abs(dist - rad2);
-	float edge2 = exp(-band2 * band2 / 0.0032);
-	float fade = 1.0 - smoothstep(0.45, 1.3, age);
-	col = mix(col, vec3(0.78, 0.9, 0.94), (soft + edge2 * 0.28) * fade);
-	col = mix(col, vec3(1.0, 1.0, 1.0), clamp((edge * 1.65 + edge2 * 1.15) * fade, 0.0, 1.0));
+	float edge2 = exp(-band2 * band2 / 0.006);
+	float fade = 1.0 - smoothstep(0.55, 1.35, age);
+	col = mix(col, vec3(0.82, 0.92, 0.96), (soft + edge2 * 0.35) * fade);
+	col = mix(col, vec3(1.0, 1.0, 1.0), clamp((edge * 1.9 + edge2 * 1.45) * fade, 0.0, 1.0));
 	// Foam patch holds about a second, then thins out.
 	float foam = exp(-dist * dist / (0.07 + age * 0.16)) * (1.0 - smoothstep(0.12, 1.05, age));
 	col = mix(col, vec3(0.98, 0.99, 1.0), foam * 0.95);
@@ -93,13 +93,13 @@ vec3 skim_wake(vec2 p, vec3 col) {
 	vec2 dir = vel / spd;
 	vec2 rel = p - skim.xy;
 	float along = dot(rel, dir);
-	if (along > 0.12 || along < -2.6) {
+	if (along > 0.2 || along < -4.4) {
 		return col;
 	}
 	float side = length(rel - dir * along);
-	float band = exp(-side * side / 0.0028);
-	float tail = smoothstep(-2.6, -0.4, along) * (1.0 - smoothstep(-0.35, 0.1, along));
-	return mix(col, vec3(0.93, 0.97, 1.0), clamp(band * tail * 0.62, 0.0, 0.62));
+	float band = exp(-side * side / 0.032);
+	float tail = smoothstep(-4.4, -0.45, along) * (1.0 - smoothstep(-0.22, 0.2, along));
+	return mix(col, vec3(1.0, 1.0, 1.0), clamp(band * tail * 0.96, 0.0, 0.96));
 }
 
 void fragment() {
@@ -179,8 +179,10 @@ void fragment() {
 	vec3 foam_col = mix(vec3(0.97, 0.99, 1.0), vec3(0.28, 0.34, 0.44), night_k);
 	col = mix(col, foam_col, foam * mix(0.92, 0.4, night_k));
 
-	float glint = pow(max(dot(nw, normalize(vec3(0.45, 0.62, -0.64))), 0.0), 18.0);
-	col += vec3(1.0, 0.95, 0.85) * glint * 0.18 * (1.0 - night_k) * (1.0 - foam);
+	float glint = pow(max(dot(nw, normalize(vec3(0.35, 0.58, -0.73))), 0.0), 36.0);
+	col += vec3(1.0, 0.97, 0.88) * glint * 0.07 * (1.0 - night_k) * (1.0 - foam * 0.65);
+	float spark = pow(max(dot(nw, normalize(vec3(-0.52, 0.74, 0.22))), 0.0), 64.0);
+	col += vec3(1.0, 0.99, 0.94) * spark * 0.045 * (1.0 - night_k);
 	// After the lighting, so the ring stays a bright edge instead of a tint.
 	col = ripple_at(ripple0, p, t, col);
 	col = ripple_at(ripple1, p, t, col);
