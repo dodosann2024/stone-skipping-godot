@@ -1436,10 +1436,12 @@ func _arc_blade(st: SurfaceTool, yaw: float, height: float, width: float, curl: 
 	for i in segs + 1:
 		var t := float(i) / float(segs)
 		var curl_t := curl * t * t
-		var bow := sin(t * PI) * height * 0.18
-		var droop := height * 0.22 * t * t * t
-		var y := height * t * 0.94 + bow * 0.4 - droop
-		pts.append(fwd * curl_t + Vector3(0.0, y, 0.0))
+		var bow := sin(t * PI) * height * 0.32
+		var droop := height * 0.30 * t * t * t
+		var y := height * t * 0.92 + bow * 0.55 - droop
+		# A sideways hook so the four-segment curve is not a flat ribbon.
+		var hook := sin(t * PI) * sin(t * 0.5 * PI) * width * 0.9
+		pts.append(fwd * curl_t + side * hook + Vector3(0.0, y, 0.0))
 	for i in segs:
 		var t0 := float(i) / float(segs)
 		var t1 := float(i + 1) / float(segs)

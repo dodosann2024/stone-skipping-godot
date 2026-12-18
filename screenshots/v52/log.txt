@@ -1,0 +1,259 @@
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL
+Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.
+MEADOW grass=306 flowers=39 tris=8124
+BOY_CLIPS idle=idle walk=walk run=run n=19
+CLIP_AUTHOR bench_lie lounger_lie throw_stand throw_crouch
+STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1
+MARK bench 3.20 2.20
+MARK tee 0.15 -27.48
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+PROFILE frame_ms=122.07 p50=129.92 p95=142.59 max=148.68 proc_ms=310.44 phys_ms=0.33 peak_proc=310.44 peak_phys=4.75 vis_dc=48 vis_prim=66748 sh_dc=0 sh_prim=4999
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+NAV -0.00 -28.33 0.000 1.000 stick 0.00 -0.52
+NAV -0.00 -27.66 0.000 1.000 stick 0.00 -0.52
+PROFILE frame_ms=129.09 p50=133.36 p95=142.27 max=148.68 proc_ms=323.17 phys_ms=1.67 peak_proc=339.88 peak_phys=2.79 vis_dc=52 vis_prim=67772 sh_dc=0 sh_prim=4999
+NAV -0.00 -25.89 0.000 1.000 stick 0.00 -1.00
+NAV -0.00 -23.87 0.000 1.000 stick 0.00 0.00
+NAV -0.00 -23.86 0.000 1.000 stick 0.00 0.00
+SPIKE frame_ms=140.95 proc_ms=526.12 phys_ms=0.34
+SPIKE frame_ms=137.77 proc_ms=526.12 phys_ms=0.34
+SPIKE frame_ms=128.79 proc_ms=526.12 phys_ms=0.34
+NAV -0.00 -23.86 0.067 0.998 stick 0.00 0.00
+NAV -0.00 -23.86 0.259 0.966 stick 0.00 0.00
+NAV -0.00 -23.86 0.057 0.998 stick 0.00 0.00
+PROFILE frame_ms=130.35 p50=133.09 p95=142.59 max=148.68 proc_ms=342.96 phys_ms=0.33 peak_proc=526.12 peak_phys=3.83 vis_dc=100 vis_prim=80108 sh_dc=0 sh_prim=4999
+NAV -0.00 -23.86 0.166 0.986 stick 0.00 0.00
+NAV -0.00 -23.86 0.247 0.969 stick 0.00 0.00
+NAV -0.00 -23.86 0.036 0.999 stick 0.00 0.00
+NAV -0.00 -23.86 0.001 1.000 stick 0.00 0.00
+SPIKE frame_ms=131.43 proc_ms=690.58 phys_ms=2.43
+SPIKE frame_ms=140.51 proc_ms=690.58 phys_ms=2.43
+SPIKE frame_ms=123.26 proc_ms=690.58 phys_ms=2.43
+NAV 0.03 -22.26 -0.004 1.000 stick -0.02 -1.00
+PROFILE frame_ms=126.53 p50=133.36 p95=142.61 max=148.68 proc_ms=361.43 phys_ms=2.28 peak_proc=690.58 peak_phys=2.43 vis_dc=90 vis_prim=83126 sh_dc=0 sh_prim=4999
+NAV 0.07 -19.83 -0.013 1.000 stick -0.03 -1.00
+NAV 0.12 -17.38 0.019 1.000 stick 0.00 -1.00
+SPIKE frame_ms=123.28 proc_ms=427.40 phys_ms=1.53
+SPIKE frame_ms=141.00 proc_ms=427.40 phys_ms=1.53
+SPIKE frame_ms=140.90 proc_ms=427.40 phys_ms=1.53
+NAV 0.15 -15.34 0.015 1.000 stick 0.00 0.00
+SPIKE frame_ms=139.61 proc_ms=485.64 phys_ms=0.62
+SPIKE frame_ms=133.81 proc_ms=485.64 phys_ms=0.62
+NAV 0.15 -15.33 0.014 1.000 stick 0.00 0.00
+SPIKE frame_ms=131.64 proc_ms=423.26 phys_ms=0.54
+SPIKE frame_ms=137.84 proc_ms=423.26 phys_ms=0.54
+SPIKE frame_ms=131.63 proc_ms=491.73 phys_ms=1.86
+SPIKE frame_ms=129.77 proc_ms=491.73 phys_ms=1.86
+SPIKE frame_ms=140.75 proc_ms=491.73 phys_ms=1.86
+NAV 0.15 -14.02 0.007 1.000 stick 0.00 -1.00
+NAV 0.17 -11.69 0.006 1.000 stick -0.00 -1.00
+PROFILE frame_ms=140.05 p50=133.45 p95=142.74 max=148.68 proc_ms=381.66 phys_ms=1.78 peak_proc=491.73 peak_phys=2.60 vis_dc=58 vis_prim=90790 sh_dc=0 sh_prim=4999
+NAV 0.18 -9.37 0.006 1.000 stick 0.00 -1.00
+NAV 0.20 -6.99 0.004 1.000 stick 0.00 -1.00
+NAV 0.22 -5.78 0.020 1.000 stick -0.01 -1.00
+SPIKE frame_ms=121.26 proc_ms=285.53 phys_ms=11.79
+SPIKE frame_ms=137.35 proc_ms=285.53 phys_ms=11.79
+SPIKE frame_ms=144.63 proc_ms=285.53 phys_ms=11.79
+NAV 0.28 -3.55 0.029 1.000 stick -0.00 -1.00
+NAV 0.34 -1.27 0.032 0.999 stick -0.00 -1.00
+PROFILE frame_ms=125.42 p50=133.45 p95=144.12 max=148.68 proc_ms=267.93 phys_ms=2.23 peak_proc=381.66 peak_phys=11.79 vis_dc=17 vis_prim=66884 sh_dc=0 sh_prim=4999
+NAV 0.40 0.67 0.040 0.999 stick 0.00 0.00
+NAV 0.97 0.87 0.914 0.406 stick 0.12 -0.99
+NAV 2.84 1.76 0.786 0.618 stick 0.21 -0.98
+NAV 3.20 1.76 0.740 0.672 stick 0.00 0.00
+NAV 3.20 2.04 0.781 0.625 stick 0.00 0.00
+SPIKE frame_ms=123.10 proc_ms=546.82 phys_ms=0.21
+SPIKE frame_ms=144.95 proc_ms=546.82 phys_ms=0.21
+SPIKE frame_ms=129.37 proc_ms=546.82 phys_ms=0.21
+SPIKE frame_ms=128.58 proc_ms=546.82 phys_ms=0.21
+NAV 3.20 2.98 0.482 -0.876 stick 0.00 0.00
+PROFILE frame_ms=130.98 p50=133.09 p95=144.63 max=148.68 proc_ms=312.99 phys_ms=0.24 peak_proc=546.82 peak_phys=3.87 vis_dc=57 vis_prim=80338 sh_dc=0 sh_prim=4999
+NAV 3.20 2.98 0.081 -0.997 stick 0.00 0.00
+NAV 3.20 2.98 0.013 -1.000 stick 0.00 0.00
+SIT_READY
+CAM_SWING
+NAV 3.20 2.65 0.002 -1.000 stick 0.00 0.00
+CAM_FRONT
+SPIKE frame_ms=124.59 proc_ms=374.67 phys_ms=9.73
+NAV 3.20 2.88 -0.000 -1.000 stick 0.00 0.00
+SPIKE frame_ms=134.56 proc_ms=374.67 phys_ms=9.73
+SPIKE frame_ms=145.14 proc_ms=374.67 phys_ms=9.73
+NAV 2.84 2.22 0.158 -0.988 stick 0.00 0.00
+NAV 2.84 2.22 0.154 -0.988 stick 0.00 0.00
+PROFILE frame_ms=144.78 p50=133.03 p95=144.78 max=148.68 proc_ms=358.69 phys_ms=0.21 peak_proc=376.88 peak_phys=9.73 vis_dc=50 vis_prim=81522 sh_dc=0 sh_prim=9998
+NAV 2.84 2.22 0.127 -0.992 stick 0.00 0.00
+NAV 2.84 2.22 0.144 -0.990 stick 0.00 0.00
+NAV 2.84 2.22 0.150 -0.989 stick 0.00 0.00
+NAV 2.84 2.77 -0.000 -1.000 stick 0.00 0.00
+NAV 2.70 2.64 -0.167 -0.986 stick -0.11 -0.99
+PROFILE frame_ms=128.26 p50=132.81 p95=144.91 max=148.68 proc_ms=333.88 phys_ms=1.69 peak_proc=363.89 peak_phys=2.77 vis_dc=101 vis_prim=84810 sh_dc=0 sh_prim=4999
+NAV 1.99 1.33 -0.248 -0.969 stick 0.01 -1.00
+NAV 1.43 -0.96 -0.237 -0.972 stick -0.00 -1.00
+NAV 0.88 -3.20 -0.237 -0.971 stick 0.00 -1.00
+NAV 0.35 -5.43 -0.138 -0.990 stick -0.12 -0.99
+NAV 0.25 -6.85 -0.024 -1.000 stick 0.02 -1.00
+NAV 0.25 -9.19 -0.005 -1.000 stick -0.00 -1.00
+PROFILE frame_ms=145.86 p50=132.79 p95=144.95 max=148.64 proc_ms=347.75 phys_ms=2.08 peak_proc=373.72 peak_phys=5.96 vis_dc=69 vis_prim=79414 sh_dc=0 sh_prim=4999
+NAV 0.24 -11.45 -0.006 -1.000 stick 0.00 -1.00
+NAV 0.23 -13.83 -0.006 -1.000 stick -0.00 -1.00
+SPIKE frame_ms=138.98 proc_ms=573.71 phys_ms=1.49
+SPIKE frame_ms=133.85 proc_ms=573.71 phys_ms=1.49
+NAV 0.21 -16.28 -0.006 -1.000 stick 0.00 -1.00
+NAV 0.20 -18.73 -0.006 -1.000 stick 0.00 -1.00
+NAV 0.19 -21.19 -0.006 -1.000 stick 0.00 -1.00
+NAV 0.17 -23.64 -0.006 -1.000 stick -0.00 -1.00
+PROFILE frame_ms=143.64 p50=132.77 p95=145.14 max=148.64 proc_ms=251.15 phys_ms=4.94 peak_proc=573.71 peak_phys=4.94 vis_dc=18 vis_prim=53380 sh_dc=0 sh_prim=4999
+NAV 0.16 -26.09 -0.006 -1.000 stick 0.00 -1.00
+NAV 0.15 -27.53 -0.006 -1.000 stick 0.00 0.00
+NAV 0.15 -27.53 -0.006 -1.000 stick 0.00 0.00
+NAV 0.15 -27.53 -0.006 -1.000 stick 0.00 0.00
+CROUCH gap_cm=-0.00/-0.00
+NAV 0.15 -27.53 -0.006 -1.000 stick 0.00 0.00
+PROFILE frame_ms=136.75 p50=132.66 p95=145.50 max=148.64 proc_ms=260.92 phys_ms=0.50 peak_proc=265.33 peak_phys=4.94 vis_dc=13 vis_prim=53326 sh_dc=0 sh_prim=4999
+THROW_FACE yaw=-0.000 crouch=1
+NAV 0.15 -27.53 0.109 -0.994 stick 0.00 0.00
+SPIKE frame_ms=129.26 proc_ms=504.65 phys_ms=1.72
+SPIKE frame_ms=131.31 proc_ms=504.65 phys_ms=1.72
+THROW_PITCH deg=33.0
+SPIKE frame_ms=145.13 proc_ms=504.65 phys_ms=1.72
+RELEASE crouch fwd=-0.000 0.000 -1.000 origin=0.47 1.12 -27.62
+SKIP 1 x=0.5 z=-33.0
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+CROUCH gap_cm=-0.00/-0.00
+SKIP 2 x=0.5 z=-38.8
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SPIKE frame_ms=130.76 proc_ms=542.83 phys_ms=0.49
+SKIP 3 x=0.5 z=-43.1
+SPIKE frame_ms=132.69 proc_ms=542.83 phys_ms=0.49
+SPIKE frame_ms=135.27 proc_ms=542.83 phys_ms=0.49
+SPIKE frame_ms=129.81 proc_ms=542.83 phys_ms=0.49
+SKIP 4 x=0.5 z=-46.6
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+THROW_FACE yaw=-0.000 crouch=1
+SKIP 5 x=0.5 z=-49.7
+CROUCH gap_cm=0.00/0.00
+SKIP 6 x=0.5 z=-52.4
+RELEASE crouch fwd=-0.000 0.000 -1.000 origin=0.48 1.10 -27.63
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 7 x=0.5 z=-54.8
+SKIP 1 x=0.5 z=-32.9
+THROW_FACE yaw=-0.000 crouch=1
+STONE skips=7 dist=30.58
+SKIP 2 x=0.5 z=-38.6
+RELEASE crouch fwd=-0.000 0.000 -1.000 origin=0.46 1.11 -27.64
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 3 x=0.5 z=-42.9
+PROFILE frame_ms=131.55 p50=132.18 p95=145.50 max=148.64 proc_ms=276.15 phys_ms=0.18 peak_proc=542.83 peak_phys=1.72 vis_dc=68 vis_prim=56542 sh_dc=0 sh_prim=9998
+SKIP 1 x=0.5 z=-33.0
+SKIP 4 x=0.5 z=-46.5
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+CROUCH gap_cm=-0.00/-0.00
+SKIP 2 x=0.5 z=-38.8
+SKIP 5 x=0.5 z=-49.6
+SKIP 3 x=0.5 z=-43.1
+SKIP 6 x=0.5 z=-52.3
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 4 x=0.5 z=-46.6
+SKIP 7 x=0.5 z=-54.7
+SKIP 5 x=0.5 z=-49.7
+STONE skips=7 dist=30.53
+SKIP 6 x=0.5 z=-52.4
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 7 x=0.5 z=-54.8
+CROUCH gap_cm=-0.00/-0.00
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+STONE skips=7 dist=30.58
+THROW_FACE yaw=-0.000 crouch=1
+NAV 0.15 -27.53 0.103 -0.995 stick 0.00 0.00
+RELEASE crouch fwd=-0.000 0.000 -1.000 origin=0.45 1.13 -27.64
+SKIP 1 x=0.5 z=-33.0
+PROFILE frame_ms=140.97 p50=132.33 p95=145.50 max=148.64 proc_ms=271.27 phys_ms=0.35 peak_proc=296.19 peak_phys=1.16 vis_dc=48 vis_prim=55226 sh_dc=0 sh_prim=9998
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+CROUCH gap_cm=-0.00/-0.00
+SKIP 2 x=0.5 z=-38.8
+SKIP 3 x=0.5 z=-43.1
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 4 x=0.5 z=-46.7
+SKIP 5 x=0.5 z=-49.7
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 6 x=0.5 z=-52.4
+CROUCH gap_cm=-0.00/-0.00
+SKIP 7 x=0.5 z=-54.8
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+STONE skips=7 dist=30.58
+NAV 0.15 -27.53 0.109 -0.994 stick 0.00 0.00
+THROW_FACE yaw=-0.000 crouch=0
+NAV 0.15 -27.53 0.115 -0.993 stick 0.00 0.00
+RELEASE stand fwd=-0.000 0.000 -1.000 origin=0.48 1.14 -27.63
+PROFILE frame_ms=137.68 p50=132.66 p95=145.14 max=148.62 proc_ms=272.24 phys_ms=0.21 peak_proc=272.24 peak_phys=1.58 vis_dc=17 vis_prim=53574 sh_dc=0 sh_prim=9998
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 1 x=0.5 z=-33.6
+SKIP 2 x=0.5 z=-39.8
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 3 x=0.5 z=-44.5
+SKIP 4 x=0.5 z=-48.3
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 5 x=0.5 z=-51.6
+SKIP 6 x=0.5 z=-54.5
+SKIP 7 x=0.5 z=-57.0
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 8 x=0.5 z=-59.3
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+STONE skips=8 dist=34.93
+THROW_FACE yaw=-0.000 crouch=0
+NAV 0.15 -27.53 0.114 -0.993 stick 0.00 0.00
+PROFILE frame_ms=133.28 p50=132.75 p95=145.13 max=147.23 proc_ms=265.50 phys_ms=0.34 peak_proc=324.33 peak_phys=1.95 vis_dc=11 vis_prim=53286 sh_dc=0 sh_prim=9998
+RELEASE stand fwd=-0.000 0.000 -1.000 origin=0.48 1.13 -27.61
+SKIP 1 x=0.5 z=-33.6
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 2 x=0.5 z=-39.8
+SKIP 3 x=0.5 z=-44.5
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 4 x=0.5 z=-48.3
+SKIP 5 x=0.5 z=-51.6
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SKIP 6 x=0.5 z=-54.5
+SKIP 7 x=0.5 z=-57.0
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+SPIKE frame_ms=128.62 proc_ms=268.97 phys_ms=11.41
+SKIP 8 x=0.5 z=-59.3
+SPIKE frame_ms=139.53 proc_ms=268.97 phys_ms=11.41
+SPIKE frame_ms=120.17 proc_ms=268.97 phys_ms=11.41
+SPIKE frame_ms=143.00 proc_ms=268.97 phys_ms=11.41
+NAV 0.15 -27.53 0.100 -0.995 stick 0.00 0.00
+STONE skips=8 dist=34.93
+PROFILE frame_ms=130.03 p50=132.80 p95=144.85 max=147.23 proc_ms=295.84 phys_ms=3.46 peak_proc=295.84 peak_phys=11.41 vis_dc=35 vis_prim=67646 sh_dc=0 sh_prim=9998
+NAV 0.16 -27.05 -0.577 0.817 stick -0.58 -0.82
+NAV 0.20 -24.85 0.027 1.000 stick 0.03 -1.00
+NAV 0.19 -22.41 -0.001 1.000 stick -0.00 -1.00
+NAV 0.19 -19.95 0.000 1.000 stick -0.00 -1.00
+NAV 0.19 -17.50 0.001 1.000 stick 0.00 -1.00
+NAV 0.19 -15.05 0.001 1.000 stick -0.00 -1.00
+PROFILE frame_ms=140.74 p50=132.79 p95=145.05 max=149.02 proc_ms=380.36 phys_ms=1.86 peak_proc=388.33 peak_phys=3.46 vis_dc=64 vis_prim=88278 sh_dc=0 sh_prim=4999
+NAV 0.20 -12.64 0.001 1.000 stick 0.00 -1.00
+NAV 0.20 -10.29 0.001 1.000 stick 0.00 -1.00
+NAV 0.20 -7.94 0.000 1.000 stick 0.00 -1.00
+NAV 0.20 -5.97 -0.001 1.000 stick 0.00 0.00
+SPIKE frame_ms=140.11 proc_ms=287.65 phys_ms=12.23
+SPIKE frame_ms=132.79 proc_ms=287.65 phys_ms=12.23
+NAV 0.28 -5.28 0.085 0.996 stick -0.03 -1.00
+SPIKE frame_ms=133.57 proc_ms=287.65 phys_ms=12.23
+NAV 0.55 -3.07 0.118 0.993 stick 0.00 -1.00
+PROFILE frame_ms=126.79 p50=132.83 p95=144.78 max=149.02 proc_ms=288.06 phys_ms=2.12 peak_proc=401.75 peak_phys=12.23 vis_dc=21 vis_prim=68056 sh_dc=0 sh_prim=4999
+NAV 0.82 -0.80 0.118 0.993 stick -0.00 -1.00
+NAV 1.09 1.54 0.123 0.992 stick -0.00 -1.00
+NAV 1.58 1.72 0.834 -0.552 stick 0.35 -0.94
+NAV 3.74 1.23 0.979 -0.205 stick -0.03 -1.00
+NAV 6.02 0.68 0.973 -0.230 stick 0.00 -1.00
+PROFILE frame_ms=139.00 p50=132.97 p95=144.16 max=149.02 proc_ms=290.71 phys_ms=7.93 peak_proc=312.72 peak_phys=7.93 vis_dc=10 vis_prim=62932 sh_dc=0 sh_prim=4999
+NAV 8.30 0.14 0.973 -0.229 stick 0.00 -1.00
+NAV 10.57 -0.39 0.973 -0.229 stick 0.00 -1.00
+NAV 12.84 -0.93 0.973 -0.229 stick -0.00 -1.00
+NAV 13.96 -1.39 0.908 -0.419 stick -0.05 -1.00
+NAV 16.00 -2.48 0.887 -0.461 stick 0.00 -1.00
+NAV 18.09 -3.56 0.888 -0.460 stick 0.00 -1.00
+PROFILE frame_ms=128.56 p50=133.22 p95=144.42 max=149.02 proc_ms=238.64 phys_ms=1.88 peak_proc=290.71 peak_phys=7.93 vis_dc=5 vis_prim=52936 sh_dc=0 sh_prim=4999
+NAV 18.54 -3.79 0.888 -0.460 stick 0.00 0.00

@@ -43,10 +43,15 @@ func _process_modification_with_delta(delta: float) -> void:
 	var u := clampf(phase / dur, 0.0, 1.0)
 	# 0 coil, 1 deep load, then the whip and the follow-through.
 	var s := clampf((phase - 0.02) / 0.95, 0.0, 1.0)
-	var fwd := -skel.global_transform.basis.z
+	# Mixamo's face is +Z. The model node is turned 180°, so that face lies on
+	# the player's forward: yaw 0 looks down world −Z, out to sea. −basis.z is
+	# the back of the head. v51 released along it, so the stone went inland
+	# up the pier (tee z=-27.5, first contact z=-21) and the open sea stayed dry.
+	var fwd := skel.global_transform.basis.z
 	fwd.y = 0.0
 	fwd = Vector3(0, 0, -1) if fwd.length_squared() < 1e-6 else fwd.normalized()
-	var right := skel.global_transform.basis.x
+	# Character right, so the sidearm stays on the throwing arm as the aim turns to sea.
+	var right := -skel.global_transform.basis.x
 	right.y = 0.0
 	right = Vector3(1, 0, 0) if right.length_squared() < 1e-6 else right.normalized()
 	var load := smoothstep(0.0, 0.38, s)
@@ -64,8 +69,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		# the chest, below, keeps going past them.
 		var shift := lerpf(0.035, -0.02, drive)
 		hp.origin.x += shift / Constants.MODEL_SCALE
+		# The arm now throws along the face (+Z, out to sea). The coil used to
+		# wind up for a release along the back of the head, so these yaws flip
+		# with that aim. Hips still lead, the chest still snaps past them.
 		var hip_yaw := lerpf(-0.58, 0.28, smoothstep(0.02, 0.46, s))
-		hp.basis = hp.basis * Basis(Vector3.UP, -hip_yaw)
+		hp.basis = hp.basis * Basis(Vector3.UP, hip_yaw)
 		skel.set_bone_pose(_bi[6], hp)
 		var spine := _bone(skel, ["mixamorig_Spine", "mixamorig:Spine"])
 		if spine >= 0:
@@ -73,20 +81,20 @@ func _process_modification_with_delta(delta: float) -> void:
 			# Hips stay put. The chest coils, then snaps through on the release.
 			var yaw := lerpf(-1.15, 1.22, smoothstep(0.08, 0.64, s))
 			var lean := sin(clampf(s * 1.15, 0.0, 1.0) * PI) * 0.4
-			sp.basis = sp.basis * Basis(Vector3.UP, -yaw) * Basis(Vector3.RIGHT, lean)
+			sp.basis = sp.basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean)
 			skel.set_bone_pose(spine, sp)
 		var spine2 := _bone(skel, ["mixamorig_Spine2", "mixamorig:Spine2"])
 		if spine2 >= 0:
 			var s2 := skel.get_bone_pose(spine2)
 			var late := lerpf(-0.48, 0.82, smoothstep(0.22, 0.78, s))
-			s2.basis = s2.basis * Basis(Vector3.UP, -late)
+			s2.basis = s2.basis * Basis(Vector3.UP, late)
 			skel.set_bone_pose(spine2, s2)
 		if _shoulder < -1:
 			_shoulder = _bone(skel, ["mixamorig_RightShoulder", "mixamorig:RightShoulder"])
 		if _shoulder >= 0:
 			var sh := skel.get_bone_pose(_shoulder)
 			var roll := lerpf(0.22, -0.62, smoothstep(0.4, 0.92, s))
-			sh.basis = sh.basis * Basis(Vector3.FORWARD, roll) * Basis(Vector3.UP, lerpf(0.18, -0.32, drive))
+			sh.basis = sh.basis * Basis(Vector3.FORWARD, roll) * Basis(Vector3.UP, lerpf(-0.18, 0.32, drive))
 			skel.set_bone_pose(_shoulder, sh)
 		skel.force_update_all_bone_transforms()
 	var shoulder := _world(skel, _bi[0])
@@ -131,7 +139,11 @@ func _process_modification_with_delta(delta: float) -> void:
 			origin = grip.global_position
 		var speed := 10.4 if crouch else 11.2
 		var lift := 0.35 if crouch else 0.45
-		emit_signal("released", origin, fwd * speed + Vector3.UP * lift)
+		var vel := fwd * speed + Vector3.UP * lift
+		print("RELEASE %s fwd=%.3f %.3f %.3f origin=%.2f %.2f %.2f" % [
+			"crouch" if crouch else "stand", fwd.x, fwd.y, fwd.z, origin.x, origin.y, origin.z,
+		])
+		emit_signal("released", origin, vel)
 	if u >= 1.0:
 		playing = false
 		emit_signal("finished")
@@ -148,7 +160,8 @@ func _track_head(skel: Skeleton3D, weight: float, point: Vector3) -> void:
 	var to := point - head_xf.origin
 	if to.length_squared() < 0.04:
 		return
-	var fwd := -head_xf.basis.z
+	# Mixamo's face is +Z. -Z is the back of the head, which tracked the old inland aim.
+	var fwd := head_xf.basis.z
 	fwd.y = 0.0
 	var flat := Vector3(to.x, 0.0, to.z)
 	if fwd.length_squared() < 1e-6 or flat.length_squared() < 1e-6:

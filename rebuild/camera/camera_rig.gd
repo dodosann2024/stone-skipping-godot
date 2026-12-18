@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 			pitch_goal = deg_to_rad(34.0)
 		pitch = lerpf(pitch, pitch_goal, 1.0 - exp(-delta * 2.8))
 	pitch = clampf(pitch, deg_to_rad(30.0), deg_to_rad(40.0))
-	var fov_goal := 54.0 if framing == "throw" else 48.0
+	var fov_goal := 56.0 if framing == "throw" else 48.0
 	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 5.0))
 	var chest := _chest()
 	var arm := _arm_dir()
@@ -189,15 +189,17 @@ func _process(delta: float) -> void:
 
 
 func _throw_frame(chest: Vector3) -> Array:
-	# Closer three-quarter from the open side of the tee (the lantern sits on +X).
-	# Pitch stays inside 30–40°. The crouch body is kept in the lower frame.
+	# Three-quarter from the open side of the tee (the lantern sits on +X).
+	# The boy stays low in the portrait. The look point sits out on the water
+	# he is throwing into, so the skips cross the upper frame. Pitch stays 30–40°.
 	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
 	var side := Vector3(fwd.z, 0.0, -fwd.x)
-	# Portrait horizontal FOV is narrow, so the view axis has to pass near the boy.
-	# The throw is a crouch: the body sits below the chest anchor, so the aim stays
-	# low or he falls out of the bottom of the frame.
-	var pos := chest - fwd * 1.65 + side * 0.35 + Vector3(0.0, 1.35, 0.0)
-	var look := chest + fwd * 2.20 - side * 0.55 + Vector3(0.0, -1.15, 0.0)
+	# Steeper than the 31° floor so the crouch, both sandals, and the pier
+	# stay in the lower frame while the skips sit in the sea above him.
+	# Far enough that the crouch fits in the lower third, high enough that the
+	# look sits on the water he is throwing into. Pitch stays inside 30–40°.
+	var pos := chest - fwd * 2.55 + side * 0.62 + Vector3(0.0, 2.15, 0.0)
+	var look := chest + fwd * 5.60 - side * 0.20 + Vector3(0.0, -3.15, 0.0)
 	pos = _keep_clear(chest, pos)
 	look = _clamp_view_pitch(pos, look)
 	return [pos, look]
