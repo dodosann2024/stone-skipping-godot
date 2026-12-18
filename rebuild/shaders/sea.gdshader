@@ -78,9 +78,13 @@ uniform vec3 horizon_color = vec3(0.62, 0.80, 0.92);
 void vertex() {
 	vec3 v = VERTEX;
 	float t = game_time;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float dist = length((wp - CAMERA_POSITION_WORLD).xz);
+	// The long swell stays out to the horizon. Shorter chop facets into a grid.
+	float chop = 1.0 - smoothstep(18.0, 75.0, dist);
 	v.y += sin(dot(WK0, VERTEX.xz) * 0.55 + t * 0.9) * 0.07;
-	v.y += sin(dot(WK1, VERTEX.xz) * 0.8 + t * 1.15) * 0.045;
-	v.y += sin(dot(WK2, VERTEX.xz) * 0.32 - t * 0.7) * 0.035;
+	v.y += sin(dot(WK1, VERTEX.xz) * 0.8 + t * 1.15) * 0.045 * mix(0.22, 1.0, chop);
+	v.y += sin(dot(WK2, VERTEX.xz) * 0.32 - t * 0.7) * 0.035 * mix(0.08, 1.0, chop);
 	wpos = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
 	VERTEX = v;
 }
@@ -225,8 +229,16 @@ void fragment() {
 	col = mix(col, C_ABYSS, smoothstep(3.8, 5.6, depth));
 	float lip = smoothstep(1.4, 0.05, d) * smoothstep(-0.35, 0.2, d);
 	col = mix(col, vec3(0.55, 0.72, 0.58), lip * 0.62);
-	float crest = 0.5 + 0.5 * sin(dot(WK0, p) * 0.85 + t * 0.75);
-	crest += 0.35 * sin(dot(WK1, p) * 1.4 - t * 0.6);
+	float cam_d = length((wpos - CAMERA_POSITION_WORLD).xz);
+	// World metres per pixel. A ripple smaller than a few pixels aliases into a grid.
+	float px = max(length(dFdx(p)), length(dFdy(p)));
+	// 30–120 m, and anywhere the ripple is sub-pixel: drop the frequencies that moiré.
+	// The broad swell stays, softer, so the far water is still a sea.
+	float n_fine = (1.0 - smoothstep(12.0, 40.0, cam_d)) * (1.0 - smoothstep(0.10, 0.42, px));
+	float n_mid = (1.0 - smoothstep(18.0, 78.0, cam_d)) * (1.0 - smoothstep(0.25, 0.85, px));
+	float n_broad = mix(1.0, 0.40, smoothstep(32.0, 120.0, cam_d));
+	float crest = 0.5 + 0.5 * sin(dot(WK0, p) * 0.85 + t * 0.75) * mix(0.65, 1.0, n_broad);
+	crest += 0.35 * sin(dot(WK1, p) * 1.4 - t * 0.6) * n_mid;
 	col = mix(col * vec3(0.78, 0.86, 0.9), col, clamp(crest, 0.0, 1.0) * 0.45);
 	if (cheap < 0.5) {
 		col *= 1.0 + (vnoise(p * 0.35 + vec2(t * 0.02, 0.0)) - 0.5) * 0.08;
@@ -237,20 +249,21 @@ void fragment() {
 		col += vec3(0.58, 0.82, 0.7) * cau * shall * 0.2 * (1.0 - night_k);
 	}
 
-	vec2 g = WK0 * 1.6 * 0.055 * cos(dot(WK0, p) * 1.6 + t * 1.3);
-	g += WK1 * 2.3 * 0.04 * cos(dot(WK1, p) * 2.3 + t * 1.7);
+	vec2 g = WK0 * 1.6 * 0.055 * cos(dot(WK0, p) * 1.6 + t * 1.3) * n_broad;
+	g += WK1 * 2.3 * 0.04 * cos(dot(WK1, p) * 2.3 + t * 1.7) * n_mid;
 	if (cheap < 0.5) {
-		g += WK2 * 3.7 * 0.022 * cos(dot(WK2, p) * 3.7 + t * 2.3);
-		// Finest ripple is sub-pixel on the far sea. The water around the boy keeps it.
-		if (length((wpos - CAMERA_POSITION_WORLD).xz) < 26.0) {
-			g += WK3 * 5.9 * 0.012 * cos(dot(WK3, p) * 5.9 + t * 2.9);
-		}
+		g += WK2 * 3.7 * 0.022 * cos(dot(WK2, p) * 3.7 + t * 2.3) * n_fine;
+		// Finest ripple stays on the water around the boy, then fades. No hard ring.
+		g += WK3 * 5.9 * 0.012 * cos(dot(WK3, p) * 5.9 + t * 2.9) * n_fine;
 	}
 	g *= mix(0.55, 1.0, smoothstep(0.0, 4.0, d));
 	vec3 nw = normalize(vec3(-g.x, 1.0, -g.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	float ndl = clamp(dot(nw, normalize(vec3(0.45, 0.82, 0.28))) * 0.5 + 0.5, 0.0, 1.0);
-	col *= mix(0.68, 1.12, ndl);
+	float shade = mix(0.68, 1.12, ndl);
+	// Far lighting contrast was drawing the leftover ripple as a grid.
+	shade = mix(shade, mix(0.97, 1.012, ndl), smoothstep(18.0, 85.0, cam_d));
+	col *= shade;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	// A low throw eye is nearly grazing. A pale sky reflection turns the
 	// whole lane to milk. Reflect a blue, and only a little of it.
@@ -315,7 +328,6 @@ void fragment() {
 
 	// Near and mid water stay deep turquoise through the skip lane.
 	// Haze is 0 until 90 m, then meets the sky only between 90 m and 220 m.
-	float cam_d = length((wpos - CAMERA_POSITION_WORLD).xz);
 	float haze_k = smoothstep(90.0, 220.0, cam_d);
 	col = mix(col, horizon_color, haze_k);
 

@@ -7,6 +7,7 @@ uniform float night_k = 0.0;
 uniform float cheap = 1.0;
 uniform sampler2D wood_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 wpos;
+varying float lit_gain;
 
 float island_r(float th) {
 	return 19.0 + 2.2 * sin(2.0 * th + 0.6) + 1.6 * sin(3.0 * th + 1.9) + 0.9 * sin(5.0 * th + 0.3);
@@ -42,6 +43,7 @@ void vertex() {
 }
 
 void fragment() {
+	lit_gain = 1.0;
 	vec2 p = wpos.xz;
 	float t = game_time;
 	bool wood = COLOR.r > 0.48 && COLOR.b < 0.32 && COLOR.r > COLOR.g;
@@ -63,9 +65,10 @@ void fragment() {
 	} else {
 		float d = shore_d(p);
 		float sand = smoothstep(0.28, 1.05, wpos.y) * smoothstep(-0.8, -6.5, d);
-		vec3 sand_c = vec3(0.72, 0.62, 0.42);
-		sand_c = mix(sand_c, vec3(0.58, 0.48, 0.32), vnoise(p * 1.6));
-		sand_c = mix(sand_c, vec3(0.78, 0.70, 0.50), vnoise(p * 0.22));
+		// Warm gold, under the sun. The old 0.78 cream clipped to white.
+		vec3 sand_c = vec3(0.52, 0.38, 0.20);
+		sand_c = mix(sand_c, vec3(0.38, 0.27, 0.14), vnoise(p * 1.6));
+		sand_c = mix(sand_c, vec3(0.58, 0.43, 0.24), vnoise(p * 0.22));
 		vec3 grass_c = vec3(0.16, 0.30, 0.12);
 		grass_c = mix(grass_c, vec3(0.26, 0.40, 0.16), vnoise(p * 0.35));
 		grass_c = mix(grass_c, vec3(0.11, 0.22, 0.09), vnoise(p * 2.4));
@@ -100,17 +103,25 @@ void fragment() {
 		float sea = sea_y(p, t);
 		float hab = wpos.y - sea;
 		// Darkest on the wet lip where the sand meets the sea, fading up the beach.
-		float wet_h = 1.0 - smoothstep(0.0, 0.72, hab);
-		float wet_d = smoothstep(-2.4, -0.05, d) * (1.0 - smoothstep(0.15, 1.35, d));
+		float wet_h = 1.0 - smoothstep(0.0, 0.9, hab);
+		float wet_d = smoothstep(-3.8, -0.12, d) * (1.0 - smoothstep(0.15, 1.6, d));
 		float wet = clamp(wet_h * wet_d, 0.0, 1.0);
-		vec3 wet_col = mix(vec3(0.24, 0.21, 0.15), vec3(0.40, 0.36, 0.26), smoothstep(0.0, 0.7, hab));
-		c = mix(c, wet_col, wet * 0.86);
+		vec3 wet_col = mix(vec3(0.15, 0.12, 0.08), vec3(0.28, 0.22, 0.14), smoothstep(0.0, 0.85, hab));
+		c = mix(c, wet_col, wet * 0.92);
+		float dry = clamp((1.0 - sand) * (1.0 - wet), 0.0, 1.0);
+		lit_gain = mix(1.0, 0.44, dry);
+		lit_gain = mix(lit_gain, 0.34, wet * clamp(1.0 - sand, 0.0, 1.0));
 		if (cheap < 0.5) {
 			// Smooth scales only. floor() made a square cell the close camera read as pixels.
 			float fq = fwidth(p.x);
 			float fine = (vnoise(p * 14.0) - 0.5) * (1.0 - smoothstep(0.015, 0.07, fq));
 			float mid = vnoise(p * 4.5) - 0.5;
-			c *= 1.0 + fine * 0.18 + mid * 0.14;
+			float lift = fine * 0.18 + mid * 0.14;
+			// Bright grain on dry sand was climbing into the white clip.
+			if (sand < 0.45) {
+				lift = min(lift, 0.03);
+			}
+			c *= 1.0 + lift;
 			float cau = vnoise(p * 2.1 + vec2(t * 0.12, -t * 0.07));
 			cau = smoothstep(0.5, 0.78, cau) * clamp(wet, 0.0, 1.0);
 			c += vec3(0.42, 0.55, 0.4) * cau * 0.16;
@@ -140,5 +151,6 @@ void fragment() {
 void light() {
 	// The compatibility renderer skips the default shadow term on a custom
 	// spatial shader. ATTENUATION is the directional shadow.
-	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR;
+	// Dry sand pulls the sun back so the grain stays gold. Grass and wood stay at 1.
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR * lit_gain;
 }

@@ -1,0 +1,32 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL
+Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.
+SUN_DIR 0.656 0.469 0.591
+MEADOW grass=306 flowers=39 tris=8124
+BOY_CLIPS idle=idle walk=walk run=run n=19
+CLIP_AUTHOR bench_lie lounger_lie throw_stand throw_crouch
+STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1
+STONE_AIM nominal=7/30.83 soft=6/24.93 loft=7/32.67 differ=1
+HINT_FIT vp=390 844 font=13 pill=158 52 at=116 624 need=130 inner=130 clip=0
+HUD_VP 390 844
+HUD_BTN 观景 254 16 124 44
+HUD_BTN 固定视角 254 68 124 44
+HUD_BTN 声音：开 254 120 124 44
+HUD_BTN 夜晚 254 172 124 44
+HUD_BTN 帧时间 254 792 124 36
+ROUTE_POS f=300 m=8.9 y=0.78 spd=1.96 w=0.00/1.00 gap=8.7/0.0 scored=212
+ROUTE_POS f=600 m=18.5 y=1.31 spd=1.78 w=0.00/1.00 gap=8.7/0.0 scored=512
+ROUTE_POS f=900 m=28.3 y=3.41 spd=2.18 w=0.00/1.00 gap=4.8/0.0 scored=796
+ROUTE_POS f=1200 m=38.7 y=4.38 spd=2.30 w=0.00/1.00 gap=5.3/-0.0 scored=1039
+ROUTE_POS f=1500 m=49.1 y=1.73 spd=2.30 w=0.00/1.00 gap=8.1/0.0 scored=1259
+ROUTE_POS f=1800 m=52.9 y=1.38 spd=2.30 w=0.00/1.00 gap=11.0/0.0 scored=1495
+ROUTE_POS f=2100 m=59.6 y=2.61 spd=2.30 w=0.00/1.00 gap=11.0/-0.0 scored=1795
+ROUTE_POS f=2400 m=69.8 y=1.41 spd=0.60 w=0.86/0.39 gap=0.0/-0.0 scored=2018
+ROUTE_POS f=2700 m=72.5 y=1.58 spd=2.29 w=0.00/1.00 gap=6.6/-0.0 scored=2259
+ROUTE_POS f=3000 m=80.1 y=2.86 spd=2.30 w=0.00/1.00 gap=6.6/-0.0 scored=2559
+ROUTE_POS f=3300 m=89.9 y=1.53 spd=2.14 w=1.00/0.85 gap=0.0/0.0 scored=2755
+ROUTE_POS f=3600 m=91.4 y=1.58 spd=2.30 w=0.00/1.00 gap=11.5/0.0 scored=3015
+ROUTE_POS f=3900 m=100.0 y=2.87 spd=1.62 w=0.61/0.91 gap=-0.0/-0.1 scored=3298
+ROUTE_POS f=4200 m=108.8 y=1.53 spd=2.30 w=0.47/0.86 gap=4.0/-0.0 scored=3498
+ROUTE_HIST -1:1626 0:2046 
+ROUTE_DONE m=110.0 stance=3672 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00

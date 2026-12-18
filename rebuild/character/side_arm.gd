@@ -19,6 +19,7 @@ var aim_power := 1.0
 var _fired := false
 var _wind_noted := false
 var _pebble_noted := false
+var _bal_phase := -1.0
 var _bi: Array[int] = []
 var _head := -2
 var _shoulder := -2
@@ -156,17 +157,23 @@ func _process_modification_with_delta(delta: float) -> void:
 		_curl_fingers(skel, 0.38)
 	else:
 		_curl_fingers(skel, clampf(1.0 - (s - 0.46) / 0.14, 0.0, 1.0))
-	# Balance arm. The hand stays out to his left so the behind view does not
-	# fold into the chin. The elbow pole lifts the forearm from the hip toward
-	# lower-chest height. The spine coil is unchanged.
+	# Balance arm. The hand stays out to his left, off the neck. An upward
+	# pole cocked the elbow into a wing. Down and out hangs a relaxed curve.
+	# The spine coil and the throwing arm are unchanged.
 	var lsh := _world(skel, _bi[3])
-	# Shoulder height still read as the waist in the side 3/4. A little above
-	# the shoulder, still out to his left, sits the forearm at the lower chest.
-	var aim := lsh - right * 0.26 + fwd * 0.02 + Vector3.UP * 0.10
+	var aim := lsh - right * 0.32 + fwd * 0.05 - Vector3.UP * 0.04
 	if s > 0.55:
-		aim = lsh - right * 0.24 + fwd * 0.00 + Vector3.UP * 0.06
-	var lpole := -right * 0.46 + Vector3.UP * 1.15
+		aim = lsh - right * 0.28 + fwd * 0.03 - Vector3.UP * 0.06
+	var lpole := -right * 0.90 - Vector3.UP * 0.85
 	_solve(skel, _bi[3], _bi[4], _bi[5], aim, lpole)
+	if phase >= 0.03 and phase < 0.09 and (_bal_phase < 0.03 or _bal_phase >= 0.09) and _bi[4] >= 0 and _bi[5] >= 0:
+		var elb := _world(skel, _bi[4])
+		var hnd := _world(skel, _bi[5])
+		print("BALANCE %s sh=%.2f %.2f %.2f elb=%.2f %.2f %.2f hand=%.2f %.2f %.2f dy=%.2f" % [
+			"crouch" if crouch else "stand",
+			lsh.x, lsh.y, lsh.z, elb.x, elb.y, elb.z, hnd.x, hnd.y, hnd.z, elb.y - lsh.y,
+		])
+	_bal_phase = phase
 	# Eyes stay on the water ahead, including through the coil.
 	var gaze := skel.global_position + fwd * 8.0 + Vector3(0, 0.35, 0)
 	if look_on:
