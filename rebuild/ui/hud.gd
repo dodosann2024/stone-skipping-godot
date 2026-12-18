@@ -14,6 +14,7 @@ var lie_btn: Button
 var pose_btn: Button
 var up_btn: Button
 var banner: Label
+var banner_pill: Panel
 var sound_tip: Label
 var aim_box: Control
 var aim_panel: Panel
@@ -30,6 +31,7 @@ var _right: VBoxContainer
 var _aim_rect_noted := false
 var _hud_logged := Vector2.ZERO
 var _hint_sig := ""
+var _banner_sig := "\t"
 
 
 func _ready() -> void:
@@ -99,8 +101,18 @@ func _ready() -> void:
 	frame_btn.custom_minimum_size = Vector2(124, 36)
 	_anchor(frame_btn, Control.PRESET_BOTTOM_RIGHT, -136, -52, -12, -16)
 	frame_btn.pressed.connect(_on_btn.bind("帧时间"))
-	banner = _label("", Vector2(16, 274), 18)
-	_pin_top_left(banner, 16, 196, 210, 28)
+	banner_pill = Panel.new()
+	banner_pill.name = "ThrowBanner"
+	banner_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_pill.visible = false
+	var banner_box := StyleBoxFlat.new()
+	banner_box.bg_color = Color(0.05, 0.11, 0.18, 0.46)
+	banner_box.border_color = Color(0.82, 0.93, 0.98, 0.62)
+	banner_box.set_border_width_all(1)
+	banner_box.set_corner_radius_all(14)
+	banner_pill.add_theme_stylebox_override("panel", banner_box)
+	add_child(banner_pill)
+	banner = _label("", Vector2(16, 274), 16)
 	sound_tip = _label("若无声，请关闭侧面静音开关", Vector2(16, 92), 12)
 	sound_tip.visible = false
 	sound_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -110,7 +122,11 @@ func _ready() -> void:
 	sound_tip.add_theme_color_override("font_color", Color(0.82, 0.91, 0.96))
 	_reparent_hint(sound_tip)
 	_reparent_hint(hint)
-	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	banner.clip_text = false
+	banner.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_reparent_banner()
 	_aim_panel()
 	resized.connect(_fit_chrome)
 	get_viewport().size_changed.connect(_fit_chrome)
@@ -321,6 +337,27 @@ func dismiss_hints() -> void:
 		hint_pill.visible = false
 
 
+func _process(_delta: float) -> void:
+	if banner == null:
+		return
+	if banner.text == _banner_sig:
+		return
+	_banner_sig = banner.text
+	_place_banner(get_viewport_rect().size)
+
+
+func _reparent_banner() -> void:
+	if banner == null or banner_pill == null:
+		return
+	if banner.get_parent() != banner_pill:
+		var parent := banner.get_parent()
+		if parent != null:
+			parent.remove_child(banner)
+		banner_pill.add_child(banner)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.layout_mode = 0
+
+
 func _reparent_hint(lab: Label) -> void:
 	if lab == null or hint_pill == null:
 		return
@@ -349,6 +386,7 @@ func _fit_chrome() -> void:
 		frame_btn.position = Vector2(vp.x - 136.0, vp.y - 52.0)
 		frame_btn.size = Vector2(124.0, 36.0)
 	_place_hint_pill(vp)
+	_place_banner(vp)
 	if up_btn != null and up_btn.get_parent() == self:
 		up_btn.layout_mode = 0
 		up_btn.position = Vector2(16.0, vp.y - 60.0)
@@ -438,6 +476,125 @@ func _seat_hint_line(lab: Label, x: float, y: float, w: float, h: float, font_si
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lab.add_theme_font_size_override("font_size", font_size)
+
+
+func _place_banner(vp: Vector2) -> void:
+	# Upper sky only. Stepping past the debug panel lands the pill on the boy's hat.
+	if banner_pill == null or banner == null:
+		return
+	if banner.text == "":
+		banner_pill.visible = false
+		_banner_sig = ""
+		return
+	if vp.x < 50.0:
+		return
+	banner_pill.visible = true
+	var lines := banner.text.split("\n")
+	var rail_left := vp.x - 140.0
+	var blockers := _banner_blockers(vp)
+	var font_size := 16
+	var pad_x := 10.0
+	var inner := 48.0
+	var pill_w := 76.0
+	var pill_h := 32.0
+	var x := 12.0
+	var y := 64.0
+	var placed := false
+	while font_size >= 12:
+		inner = 0.0
+		for line in lines:
+			inner = maxf(inner, _line_width(line, font_size))
+		pill_w = inner + pad_x * 2.0
+		pill_h = (float(font_size) + 3.0) * float(lines.size()) + 12.0
+		var sky_bottom := minf(176.0, vp.y * 0.30)
+		var try_y := 64.0
+		while try_y + pill_h <= sky_bottom:
+			var gap := _banner_gap(try_y, pill_h, pill_w, vp.x * 0.5, blockers, rail_left)
+			if gap.x >= 0.0:
+				x = gap.x
+				y = try_y
+				placed = true
+				break
+			try_y += 6.0
+		if placed:
+			break
+		font_size -= 1
+	if not placed:
+		font_size = 12
+		inner = 0.0
+		for line in lines:
+			inner = maxf(inner, _line_width(line, font_size))
+		pill_w = inner + pad_x * 2.0
+		pill_h = (float(font_size) + 3.0) * float(lines.size()) + 12.0
+		x = clampf((rail_left - pill_w) * 0.5, 8.0, maxf(8.0, rail_left - pill_w))
+		y = 64.0
+	banner_pill.layout_mode = 0
+	banner_pill.position = Vector2(x, y)
+	banner_pill.size = Vector2(pill_w, pill_h)
+	banner.layout_mode = 0
+	banner.position = Vector2(pad_x, 0.0)
+	banner.size = Vector2(inner, pill_h)
+	banner.add_theme_font_size_override("font_size", font_size)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_banner_sig = banner.text
+	print("BANNER_RECT %.0f %.0f %.0f %.0f %s" % [x, y, pill_w, pill_h, banner.text.replace("\n", " / ")])
+
+
+func _banner_blockers(vp: Vector2) -> Array[Rect2]:
+	var blockers: Array[Rect2] = []
+	if aim_box != null and aim_box.visible:
+		blockers.append(aim_box.get_global_rect().grow(4.0))
+	if title != null:
+		blockers.append(title.get_global_rect().grow(2.0))
+	if record != null:
+		blockers.append(record.get_global_rect().grow(2.0))
+	blockers.append(Rect2(vp.x - 138.0, 0.0, 160.0, vp.y))
+	var layer := get_parent()
+	if layer != null:
+		for child in layer.get_children():
+			if child is DebugHud and (child as DebugHud).visible:
+				blockers.append(Rect2(4.0, 188.0, vp.x - 150.0, 160.0))
+				break
+	return blockers
+
+
+func _banner_gap(y: float, h: float, w: float, center: float, blockers: Array[Rect2], rail_left: float) -> Vector2:
+	var intervals: Array[Vector2] = [Vector2(8.0, maxf(8.0, rail_left))]
+	var band := Rect2(8.0, y, maxf(1.0, rail_left - 8.0), h)
+	for block in blockers:
+		if not band.intersects(block):
+			continue
+		var next: Array[Vector2] = []
+		var c := block.position.x - 2.0
+		var d := block.end.x + 2.0
+		for iv in intervals:
+			if d <= iv.x or c >= iv.y:
+				next.append(iv)
+				continue
+			if c > iv.x + 1.0:
+				next.append(Vector2(iv.x, minf(iv.y, c)))
+			if d < iv.y - 1.0:
+				next.append(Vector2(maxf(iv.x, d), iv.y))
+		intervals = next
+	var best := Vector2(-1, -1)
+	var best_score := 100000.0
+	for iv in intervals:
+		if iv.y - iv.x < w + 2.0:
+			continue
+		var left := clampf(center - w * 0.5, iv.x, iv.y - w)
+		var score := absf(left + w * 0.5 - center)
+		if score < best_score:
+			best_score = score
+			best = Vector2(left, y)
+	return best
+
+
+func _banner_hits(rect: Rect2, blockers: Array[Rect2]) -> bool:
+	for block in blockers:
+		if rect.intersects(block):
+			return true
+	return false
 
 
 func _log_hud() -> void:
