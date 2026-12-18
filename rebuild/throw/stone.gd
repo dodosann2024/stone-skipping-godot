@@ -62,12 +62,30 @@ static func determinism_line() -> String:
 	var mid := _fly(1.0 / 60.0, 1.22, 10.4, 0.35)
 	var slow := _fly(0.133, 1.22, 10.4, 0.35)
 	var match := fine.is_equal_approx(mid) and fine.is_equal_approx(slow)
-	return "STONE_DET step=%.5f slow=%d/%.2f mid=%d/%.2f fine=%d/%.2f match=%d" % [
+	var line := "STONE_DET step=%.5f slow=%d/%.2f mid=%d/%.2f fine=%d/%.2f match=%d" % [
 		STEP, int(slow.x), slow.y, int(mid.x), mid.y, int(fine.x), fine.y, 1 if match else 0,
 	]
+	var soft := _fly_launch(0.62, 0.0)
+	var loft := _fly_launch(1.0, 8.0)
+	var differ := not soft.is_equal_approx(fine) and not loft.is_equal_approx(fine)
+	line += "\nSTONE_AIM nominal=%d/%.2f soft=%d/%.2f loft=%d/%.2f differ=%d" % [
+		int(fine.x), fine.y, int(soft.x), soft.y, int(loft.x), loft.y, 1 if differ else 0,
+	]
+	return line
+
+
+## Same launch the sidearm uses at power 1 and 0° extra elevation.
+## power 1 / 0° must stay (10.4, 0.35). Other settings have to move the result.
+static func _fly_launch(power: float, elev_deg: float) -> Vector2:
+	var planar := Vector2(10.4, 0.35).rotated(deg_to_rad(elev_deg)) * lerpf(0.62, 1.0, power)
+	return _fly_speed(0.133, 1.22, planar.x, planar.y)
 
 
 static func _fly(frame_dt: float, y0: float, speed: float, lift: float) -> Vector2:
+	return _fly_speed(frame_dt, y0, speed, lift)
+
+
+static func _fly_speed(frame_dt: float, y0: float, speed: float, lift: float) -> Vector2:
 	var pos := Vector3(0.0, y0, 0.0)
 	var vel := Vector3(0.0, lift, -speed)
 	var skips := 0
@@ -131,7 +149,6 @@ func _integrate(dt: float) -> bool:
 		_skip_fx(Vector3(global_position.x, WATER_Y, global_position.z), false)
 	elif _sinking and not was_sinking:
 		_skip_fx(Vector3(global_position.x, WATER_Y, global_position.z), true)
-	_crumb(dt)
 	if _alive > 7.0 or global_position.y < -1.2:
 		var dist := Vector2(global_position.x - _from.x, global_position.z - _from.z).length()
 		emit_signal("settled", skips, dist)
@@ -161,14 +178,12 @@ func _skip_fx(at: Vector3, plunk: bool) -> void:
 	var host := get_parent()
 	if host != null and host.has_method("add_ripple"):
 		host.add_ripple(at)
-		# A second ring follows the first so the splash reads as a wave, not a single tick.
-		host.add_ripple_aged(at, -0.16)
-		if plunk:
-			host.add_ripple(at + Vector3(0.05, 0, 0.04))
 	if _pool == null:
 		_pool = _splash_pool()
 	if _pool != null:
-		_pool.burst(at, plunk)
+		var travel := Vector3(velocity.x, 0.0, velocity.z)
+		var power := 0.34 if plunk else clampf(1.05 - float(maxi(skips - 1, 0)) * 0.09, 0.4, 1.0)
+		_pool.burst(at, plunk, travel, power)
 
 
 func _splash_pool() -> SplashPool:

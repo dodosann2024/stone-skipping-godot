@@ -74,10 +74,12 @@ func _world() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.42, 0.68, 0.92)
-	sky_mat.sky_horizon_color = Color(0.78, 0.88, 0.92)
-	sky_mat.ground_horizon_color = Color(0.55, 0.72, 0.7)
-	sky_mat.ground_bottom_color = Color(0.16, 0.28, 0.32)
+	sky_mat.sky_top_color = Color(0.52, 0.74, 0.94)
+	sky_mat.sky_horizon_color = Color(0.98, 0.88, 0.76)
+	sky_mat.ground_horizon_color = Color(0.98, 0.88, 0.76)
+	sky_mat.ground_bottom_color = Color(0.70, 0.82, 0.80)
+	sky_mat.sky_curve = 0.08
+	sky_mat.ground_curve = 0.10
 	sky_mat.sun_angle_max = 14.0
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
@@ -102,8 +104,9 @@ func _world() -> void:
 	sun.directional_shadow_fade_start = 0.82
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_pancake_size = 2.0
-	sun.shadow_bias = 0.05
-	sun.shadow_normal_bias = 0.85
+	# A little more bias so the boy's shadow does not acne across the planks.
+	sun.shadow_bias = 0.09
+	sun.shadow_normal_bias = 1.35
 	add_child(sun)
 	ground = Ground.new()
 	add_child(ground)
@@ -114,11 +117,7 @@ func _world() -> void:
 	add_child(props)
 	_silence_prop_shadows(props)
 	var water := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(90, 90)
-	plane.subdivide_width = 32
-	plane.subdivide_depth = 32
-	water.mesh = plane
+	water.mesh = _sea_mesh()
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://shaders/sea.gdshader")
 	water.material_override = water_mat
@@ -126,6 +125,8 @@ func _world() -> void:
 	# The web build is what the phone runs. The lace path stays in the shader behind cheap=0.
 	water_mat.set_shader_parameter("cheap", 0.0)
 	water_mat.set_shader_parameter("skim", Vector4(0, 0, 0, 0))
+	water_mat.set_shader_parameter("horizon_color", Vector3(0.98, 0.88, 0.76))
+	_clear_trail()
 	water.position.y = 0.02
 	add_child(water)
 
@@ -228,6 +229,7 @@ func _process(delta: float) -> void:
 		if nk != _nk:
 			water_mat.set_shader_parameter("night_k", nk)
 		_push_ripples(t)
+		_push_trail(t)
 	var gmat := _ground_mat()
 	if gmat != null:
 		gmat.set_shader_parameter("game_time", t)
@@ -292,6 +294,8 @@ func _process(delta: float) -> void:
 			print("NAV %.2f %.2f %.3f %.3f stick %.2f %.2f" % [player.global_position.x, player.global_position.z, fwd.x, fwd.z, player.stick.x, player.stick.y])
 		if dbg.on and _crouch and not _sitting and Engine.get_process_frames() % 20 == 0:
 			_print_crouch_gap()
+		if dbg.on and Engine.get_process_frames() % 15 == 0:
+			_print_pier_feet()
 	if _sit_align and not _lying:
 		_plant_on_seat(_sit_weight())
 	if dbg != null and dbg.on and Engine.get_process_frames() % 45 == 0:
@@ -329,7 +333,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			rig.note_drag()
 			rig.yaw -= drag.relative.x * 0.006
 			var pitch_add := drag.relative.y * 0.004
-			rig.pitch = clampf(rig.pitch + pitch_add, deg_to_rad(30.0), deg_to_rad(40.0))
+			var pitch_lo := deg_to_rad(5.0) if rig.framing == "throw" else deg_to_rad(30.0)
+			var pitch_hi := deg_to_rad(12.0) if rig.framing == "throw" else deg_to_rad(40.0)
+			rig.pitch = clampf(rig.pitch + pitch_add, pitch_lo, pitch_hi)
 	elif event is InputEventKey and event.pressed:
 		var k := event as InputEventKey
 		if k.keycode == KEY_W:
@@ -376,6 +382,10 @@ func _prompts() -> void:
 	# Stay on screen through the throw. v43 kept 打水漂 and 半蹲 up while the stone flew.
 	hud.throw_btn.visible = on_tee and not _sitting
 	hud.pose_btn.visible = on_tee and not _sitting
+	# The sliders stay for aiming. They leave while the arm or the stone is in play,
+	# then come back on the next prompt once both are done.
+	var flying := _stone != null and is_instance_valid(_stone)
+	hud.show_aim(on_tee and not _sitting and not _throwing and not flying)
 	hud.pose_btn.text = "站立" if _crouch else "半蹲"
 	var near := _nearest_seat()
 	var kind := ""
@@ -414,6 +424,10 @@ func _on_action(name: String) -> void:
 		_throw()
 	elif name == "半蹲" or name == "站立":
 		_crouch = not _crouch
+		if _crouch and _on_tee_now():
+			# The ready stance looks out to sea, not back up the pier.
+			player.face_yaw = 0.0
+			player.rotation.y = 0.0
 	elif name == "观景":
 		rig.hold_pitch = not rig.hold_pitch
 	elif name == "固定视角":
@@ -768,9 +782,14 @@ func _throw() -> void:
 	player.boy.holding = true
 	rig.framing = "throw"
 	var sea := Vector3(0, 0, -1)
-	player.face_yaw = atan2(-sea.x, -sea.z)
+	var aim := deg_to_rad(hud.aim_yaw_deg())
+	player.face_yaw = atan2(-sea.x, -sea.z) + aim
 	player.rotation.y = player.face_yaw
-	print("THROW_FACE yaw=%.3f crouch=%d" % [player.face_yaw, 1 if _crouch else 0])
+	player.boy.arm.aim_elev = deg_to_rad(hud.aim_elev_deg())
+	player.boy.arm.aim_power = hud.aim_power()
+	print("THROW_FACE yaw=%.3f crouch=%d aim=%.1f %.1f %.2f" % [
+		player.face_yaw, 1 if _crouch else 0, hud.aim_yaw_deg(), hud.aim_elev_deg(), hud.aim_power(),
+	])
 	player.boy.arm.start(_crouch)
 
 
@@ -796,16 +815,18 @@ func _on_release(origin: Vector3, velocity: Vector3) -> void:
 
 
 var _ripples: Array[Vector4] = []
+var _wake: Array[Vector4] = []
 
 
 func add_ripple(at: Vector3) -> void:
 	add_ripple_aged(at, 0.0)
+	_add_trail(at)
 
 
 func add_ripple_aged(at: Vector3, age: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	_ripples.append(Vector4(at.x, at.z, now - age, 1.0))
-	while _ripples.size() > 4:
+	while _ripples.size() > 6:
 		_ripples.pop_front()
 	_push_ripples(now)
 
@@ -815,16 +836,49 @@ func _push_ripples(now: float) -> void:
 		return
 	var i := 0
 	while i < _ripples.size():
-		if now - _ripples[i].z >= 1.5:
+		if now - _ripples[i].z >= 1.7:
 			_ripples.remove_at(i)
 		else:
 			i += 1
-	var slots := ["ripple0", "ripple1", "ripple2", "ripple3"]
-	for s in 4:
+	var slots := ["ripple0", "ripple1", "ripple2", "ripple3", "ripple4", "ripple5"]
+	for s in 6:
 		var v := Vector4(0, 0, 0, 0)
 		if s < _ripples.size():
 			v = _ripples[s]
 		water_mat.set_shader_parameter(slots[s], v)
+
+
+func _add_trail(at: Vector3) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if not _wake.is_empty():
+		var last := _wake[_wake.size() - 1]
+		if Vector2(last.x - at.x, last.y - at.z).length() < 0.45:
+			return
+	_wake.append(Vector4(at.x, at.z, now, 1.0))
+	while _wake.size() > 8:
+		_wake.pop_front()
+	_push_trail(now)
+
+
+func _push_trail(now: float) -> void:
+	if water_mat == null:
+		return
+	var i := 0
+	while i < _wake.size():
+		if now - _wake[i].z >= 4.2:
+			_wake.remove_at(i)
+		else:
+			i += 1
+	var packed := PackedVector4Array()
+	packed.resize(8)
+	for s in 8:
+		packed[s] = _wake[s] if s < _wake.size() else Vector4.ZERO
+	water_mat.set_shader_parameter("trail", packed)
+
+
+func _clear_trail() -> void:
+	_wake.clear()
+	_push_trail(0.0)
 
 
 func _spawn_stone(origin: Vector3, velocity: Vector3) -> void:
@@ -1068,9 +1122,13 @@ func _apply_night() -> void:
 	sun.light_energy = 0.22 if night else 1.25
 	sun.light_color = Color(0.62, 0.74, 1.0) if night else Color(1.0, 0.96, 0.88)
 	if sky_mat != null:
-		sky_mat.sky_top_color = Color(0.02, 0.05, 0.12) if night else Color(0.42, 0.68, 0.92)
-		sky_mat.sky_horizon_color = Color(0.10, 0.16, 0.28) if night else Color(0.78, 0.88, 0.92)
-		sky_mat.ground_horizon_color = Color(0.08, 0.12, 0.16) if night else Color(0.55, 0.72, 0.7)
+		sky_mat.sky_top_color = Color(0.02, 0.05, 0.12) if night else Color(0.52, 0.74, 0.94)
+		sky_mat.sky_horizon_color = Color(0.10, 0.16, 0.28) if night else Color(0.98, 0.88, 0.76)
+		sky_mat.ground_horizon_color = Color(0.10, 0.16, 0.28) if night else Color(0.98, 0.88, 0.76)
+		sky_mat.ground_bottom_color = Color(0.04, 0.06, 0.10) if night else Color(0.70, 0.82, 0.80)
+	if water_mat != null:
+		var haze := Vector3(0.10, 0.16, 0.28) if night else Vector3(0.98, 0.88, 0.76)
+		water_mat.set_shader_parameter("horizon_color", haze)
 	var envn := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if envn != null and envn.environment != null:
 		envn.environment.ambient_light_energy = 0.18 if night else 0.55
@@ -1086,6 +1144,99 @@ func _save() -> void:
 	cf.set_value("game", "skips", _best_skips)
 	cf.set_value("game", "dist", _best_dist)
 	cf.save("user://settings.cfg")
+
+
+func _on_tee_now() -> bool:
+	if player == null:
+		return false
+	var ends := IslandData.dock_ends()
+	var p := player.global_position
+	return absf(p.x) < 3.2 and p.z < ends.y + 4.2 and p.z > ends.y - 1.0
+
+
+func _print_pier_feet() -> void:
+	if player == null or player.boy == null or player.boy.ik == null:
+		return
+	var ends := IslandData.dock_ends()
+	var p := player.global_position
+	var on_pier := absf(p.x) < 3.4 and p.z < ends.x + 0.4 and p.z > ends.y - 1.2
+	if not on_pier:
+		return
+	var ik := player.boy.ik
+	print("PIER_FEET x=%.2f z=%.2f y=%.2f gap=%.2f/%.2f skate=%.2f" % [
+		p.x, p.z, p.y, ik.sole_gap[0] * 100.0, ik.sole_gap[1] * 100.0, ik.skate_m * 100.0,
+	])
+
+
+func _sea_mesh() -> ArrayMesh:
+	# Dense centre, then a coarse skirt past the 220 m horizon blend.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 32
+	var half := 45.0
+	var far := 260.0
+	var grid: Array = []
+	for z in n + 1:
+		var row: Array[Vector3] = []
+		for x in n + 1:
+			row.append(Vector3(lerpf(-half, half, float(x) / float(n)), 0.0, lerpf(-half, half, float(z) / float(n))))
+		grid.append(row)
+	for z in n:
+		for x in n:
+			var a: Vector3 = grid[z][x]
+			var b: Vector3 = grid[z][x + 1]
+			var c: Vector3 = grid[z + 1][x]
+			var d: Vector3 = grid[z + 1][x + 1]
+			# a,b,c faces up. The other order is a back face, and cull_back
+			# then shows the sky where the sea should be.
+			_sea_tri(st, a, b, c)
+			_sea_tri(st, b, d, c)
+	_sea_skirt(st, grid, half, far)
+	st.generate_normals()
+	return st.commit()
+
+
+func _sea_skirt(st: SurfaceTool, grid: Array, half: float, far: float) -> void:
+	var n := 32
+	var edges := [
+		{"z": 0, "out": Vector3(0, 0, -1)},
+		{"z": n, "out": Vector3(0, 0, 1)},
+	]
+	for edge in edges:
+		var z: int = edge["z"]
+		var out: Vector3 = edge["out"]
+		for x in n:
+			var inner_a: Vector3 = grid[z][x]
+			var inner_b: Vector3 = grid[z][x + 1]
+			var outer_a := Vector3(inner_a.x / half * far, 0.0, inner_a.z + out.z * (far - half))
+			var outer_b := Vector3(inner_b.x / half * far, 0.0, inner_b.z + out.z * (far - half))
+			_sea_up(st, inner_a, inner_b, outer_a, outer_b)
+	for x_edge in [0, n]:
+		var sign := -1.0 if x_edge == 0 else 1.0
+		for z in n:
+			var inner_a: Vector3 = grid[z][x_edge]
+			var inner_b: Vector3 = grid[z + 1][x_edge]
+			var outer_a := Vector3(inner_a.x + sign * (far - half), 0.0, inner_a.z / half * far)
+			var outer_b := Vector3(inner_b.x + sign * (far - half), 0.0, inner_b.z / half * far)
+			_sea_up(st, inner_a, inner_b, outer_a, outer_b)
+
+
+func _sea_up(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	# generate_normals() faces the opposite way from Vector3.cross.
+	# Pick the winding that comes out pointing up, or the sea is culled.
+	var n := (b - a).cross(c - a)
+	if n.y >= 0.0:
+		_sea_tri(st, a, c, b)
+		_sea_tri(st, c, d, b)
+	else:
+		_sea_tri(st, a, b, c)
+		_sea_tri(st, b, d, c)
+
+
+func _sea_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
 
 
 func _ground_mat() -> ShaderMaterial:

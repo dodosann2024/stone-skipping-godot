@@ -46,7 +46,7 @@ func _ready() -> void:
 	_lounger(Vector3(-4.2, 0.0, shore_z + 5.2))
 	_boat(Vector3(2.4, 0.05, ends.y + 0.35), 0.35)
 	_boat(Vector3(-3.6, 0.02, shore_z - 1.1), 2.4)
-	_lantern(Vector3(1.18, 0.0, ends.y + 4.6))
+	_lantern(Vector3(1.32, 0.0, ends.y + 4.6))
 	_crate(Vector3(-0.82, 0.0, ends.x + 1.6))
 	_umbrella(Vector3(-3.4, 0.0, shore_z + 3.6))
 	_bush(Vector3(-2.4, 0.0, shore_z + 5.6))
@@ -824,16 +824,18 @@ func _tufts(shore_z: float) -> void:
 
 
 func _pier_rail(ends: Vector2) -> void:
-	var z := ends.y + 1.2
+	# The wide tee is open. Posts begin where the narrow walkway starts,
+	# just outside the 1.15 m plank edge.
+	var z := ends.y + 3.7
 	while z < ends.x - 0.4:
 		for side in [-1.0, 1.0]:
-			var p := Vector3(side * 1.05, Constants.DECK_Y, z)
+			var p := Vector3(side * 1.22, Constants.DECK_Y, z)
 			_post(p)
 		z += 2.4
 	# The sea end is the throw. Ropes start inland of that stance.
 	var rope_z := ends.y + 5.2
-	_rope(Vector3(1.05, Constants.DECK_Y + 0.72, rope_z), Vector3(1.05, Constants.DECK_Y + 0.72, ends.x - 0.6))
-	_rope(Vector3(-1.05, Constants.DECK_Y + 0.72, rope_z), Vector3(-1.05, Constants.DECK_Y + 0.72, ends.x - 0.6))
+	_rope(Vector3(1.22, Constants.DECK_Y + 0.72, rope_z), Vector3(1.22, Constants.DECK_Y + 0.72, ends.x - 0.6))
+	_rope(Vector3(-1.22, Constants.DECK_Y + 0.72, rope_z), Vector3(-1.22, Constants.DECK_Y + 0.72, ends.x - 0.6))
 
 
 func _post(at: Vector3) -> void:
@@ -962,7 +964,8 @@ func _lantern(at: Vector3) -> void:
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.48
+	# The mesh is a thin post. 0.48 blocked most of the walkway beside it.
+	cap.radius = 0.045
 	cap.height = 1.5
 	cs.shape = cap
 	cs.position = Vector3(0, 0.7, 0)

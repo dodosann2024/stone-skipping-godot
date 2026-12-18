@@ -43,8 +43,14 @@ uniform vec4 ripple0 = vec4(0.0);
 uniform vec4 ripple1 = vec4(0.0);
 uniform vec4 ripple2 = vec4(0.0);
 uniform vec4 ripple3 = vec4(0.0);
+uniform vec4 ripple4 = vec4(0.0);
+uniform vec4 ripple5 = vec4(0.0);
 // xy = stone on the water, zw = horizontal velocity. Zero when it is in the air.
 uniform vec4 skim = vec4(0.0);
+// Bounce points, oldest first. xy = world xz, z = birth time, w > 0.5 when live.
+uniform vec4 trail[8];
+// Matched to the daytime sky horizon. Night swaps it from script.
+uniform vec3 horizon_color = vec3(0.98, 0.88, 0.76);
 
 void vertex() {
 	vec3 v = VERTEX;
@@ -61,45 +67,69 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
 		return col;
 	}
 	float age = t - r.z;
-	if (age < 0.0 || age > 1.4) {
+	if (age < 0.0 || age > 1.55) {
 		return col;
 	}
 	float dist = length(p - r.xy);
-	float rad = 0.55 + age * 2.15;
+	// Opens to about 1.6 m, then fades. A crest, not a filled disc.
+	float rad = 0.16 + age * 0.92;
+	float rad2 = max(rad * 0.58, 0.08);
 	float band = abs(dist - rad);
-	// Crisp leading edge, a softer shoulder, and a second ring inside it.
-	float edge = exp(-band * band / 0.034);
-	float soft = exp(-band * band / 0.09) * 0.55;
-	float rad2 = max(rad * 0.62, 0.12);
 	float band2 = abs(dist - rad2);
-	float edge2 = exp(-band2 * band2 / 0.006);
-	float fade = 1.0 - smoothstep(0.55, 1.35, age);
-	col = mix(col, vec3(0.82, 0.92, 0.96), (soft + edge2 * 0.35) * fade);
-	col = mix(col, vec3(1.0, 1.0, 1.0), clamp((edge * 1.9 + edge2 * 1.45) * fade, 0.0, 1.0));
-	// Foam patch holds about a second, then thins out.
-	float foam = exp(-dist * dist / (0.07 + age * 0.16)) * (1.0 - smoothstep(0.12, 1.05, age));
-	col = mix(col, vec3(0.98, 0.99, 1.0), foam * 0.95);
-	// A short glint where the stone touched, gone before the ring has widened.
-	float spark = exp(-dist * dist / 0.012) * (1.0 - smoothstep(0.0, 0.22, age));
-	return col + vec3(1.0, 0.97, 0.86) * spark * 0.85;
+	float fade = pow(1.0 - smoothstep(0.28, 1.45, age), 1.15);
+	float crest = exp(-band * band / 0.0036) * fade;
+	float crest2 = exp(-band2 * band2 / 0.0055) * fade * 0.55;
+	float shoulder = exp(-band * band / 0.018) * fade * 0.22;
+	vec3 tint = vec3(0.72, 0.94, 0.93);
+	col = mix(col, tint, clamp(shoulder + crest2 * 0.5, 0.0, 0.38));
+	col = mix(col, vec3(0.93, 0.99, 0.98), clamp(crest * 0.62, 0.0, 0.48));
+	return col;
 }
 
-vec3 skim_wake(vec2 p, vec3 col) {
+vec3 _streak(vec2 p, vec2 a, vec2 b, float age, vec3 col) {
+	vec2 ab = b - a;
+	float len2 = dot(ab, ab);
+	if (len2 < 0.04) {
+		return col;
+	}
+	float along = clamp(dot(p - a, ab) / len2, 0.0, 1.0);
+	vec2 closest = a + ab * along;
+	float side = length(p - closest);
+	float width = mix(0.16, 0.07, along);
+	float band = exp(-side * side / (width * width));
+	float soft = exp(-side * side / (width * width * 4.0)) * 0.45;
+	float fade = 1.0 - smoothstep(1.4, 3.8, age);
+	float ends = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.9, 1.0, along));
+	ends = max(ends, 0.4);
+	vec3 foam = vec3(0.94, 0.98, 0.97);
+	return mix(col, foam, clamp((band * 0.55 + soft) * fade * ends, 0.0, 0.58));
+}
+
+vec3 _join(vec2 p, float t, vec3 col, vec4 a, vec4 b) {
+	if (a.w < 0.5 || b.w < 0.5) {
+		return col;
+	}
+	return _streak(p, a.xy, b.xy, t - a.z, col);
+}
+
+
+vec3 skim_wake(vec2 p, float t, vec3 col) {
+	// Constant indices. The compatibility renderer rejects a loop index on a uniform array.
+	col = _join(p, t, col, trail[0], trail[1]);
+	col = _join(p, t, col, trail[1], trail[2]);
+	col = _join(p, t, col, trail[2], trail[3]);
+	col = _join(p, t, col, trail[3], trail[4]);
+	col = _join(p, t, col, trail[4], trail[5]);
+	col = _join(p, t, col, trail[5], trail[6]);
+	col = _join(p, t, col, trail[6], trail[7]);
+	// A short head on the stone itself. The segments above join the bounces.
 	vec2 vel = skim.zw;
 	float spd = length(vel);
-	if (spd < 1.4) {
-		return col;
+	if (spd > 1.2) {
+		vec2 dir = vel / spd;
+		col = _streak(p, skim.xy - dir * 1.35, skim.xy, 0.15, col);
 	}
-	vec2 dir = vel / spd;
-	vec2 rel = p - skim.xy;
-	float along = dot(rel, dir);
-	if (along > 0.2 || along < -4.4) {
-		return col;
-	}
-	float side = length(rel - dir * along);
-	float band = exp(-side * side / 0.032);
-	float tail = smoothstep(-4.4, -0.45, along) * (1.0 - smoothstep(-0.22, 0.2, along));
-	return mix(col, vec3(1.0, 1.0, 1.0), clamp(band * tail * 0.96, 0.0, 0.96));
+	return col;
 }
 
 void fragment() {
@@ -146,8 +176,10 @@ void fragment() {
 	float ndl = clamp(dot(nw, normalize(vec3(0.45, 0.82, 0.28))) * 0.5 + 0.5, 0.0, 1.0);
 	col *= mix(0.68, 1.12, ndl);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	vec3 sky = vec3(0.82, 0.89, 0.90);
-	col = mix(col, sky, fres * 0.16);
+	// A low throw eye is nearly grazing. A pale sky reflection turns the
+	// whole lane to milk. Reflect a blue, and only a little of it.
+	vec3 sky = vec3(0.45, 0.70, 0.78);
+	col = mix(col, sky, fres * 0.05);
 	col = mix(col, vec3(0.06, 0.12, 0.22), night_k * 0.72);
 
 	float foam = 0.0;
@@ -188,13 +220,25 @@ void fragment() {
 	col = ripple_at(ripple1, p, t, col);
 	col = ripple_at(ripple2, p, t, col);
 	col = ripple_at(ripple3, p, t, col);
-	col = skim_wake(p, col);
+	col = ripple_at(ripple4, p, t, col);
+	col = ripple_at(ripple5, p, t, col);
+	col = skim_wake(p, t, col);
+
+	// Near and mid water stay deep turquoise through the skip lane.
+	// Haze is 0 until 90 m, then meets the sky only between 90 m and 220 m.
+	float cam_d = length((wpos - CAMERA_POSITION_WORLD).xz);
+	float haze_k = smoothstep(90.0, 220.0, cam_d);
+	col = mix(col, horizon_color, haze_k);
 
 	// Opaque past the shoreline so a terrain tile cannot show through as a hard rectangle.
+	// The skip water stays opaque. Only the mesh edge, past the colour blend, dissolves.
 	float alpha = mix(0.8, 0.98, smoothstep(0.0, 1.4, max(d, 0.0)));
 	alpha = clamp(alpha + foam * 0.15, 0.0, 1.0);
+	float edge = smoothstep(210.0, 255.0, cam_d);
+	alpha *= (1.0 - edge);
 	ALBEDO = col;
 	ALPHA = alpha;
-	ROUGHNESS = mix(0.12, 0.62, foam);
-	SPECULAR = 0.5;
+	// 0.12 roughness mirrored the sun into a white sheet from the 8° throw eye.
+	ROUGHNESS = mix(0.48, 0.72, foam);
+	SPECULAR = 0.16;
 }

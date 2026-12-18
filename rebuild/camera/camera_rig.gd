@@ -116,9 +116,13 @@ func _process(delta: float) -> void:
 	if not looking:
 		var pitch_goal := deg_to_rad(40.0) if hold_pitch else Constants.CAM_PITCH
 		if framing == "throw":
-			pitch_goal = deg_to_rad(34.0)
+			# Behind the boy, nearly level. Walking stays inside 30–40°.
+			pitch_goal = deg_to_rad(8.0)
 		pitch = lerpf(pitch, pitch_goal, 1.0 - exp(-delta * 2.8))
-	pitch = clampf(pitch, deg_to_rad(30.0), deg_to_rad(40.0))
+	if framing == "throw":
+		pitch = clampf(pitch, deg_to_rad(5.0), deg_to_rad(12.0))
+	else:
+		pitch = clampf(pitch, deg_to_rad(30.0), deg_to_rad(40.0))
 	var fov_goal := 56.0 if framing == "throw" else 48.0
 	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 5.0))
 	var chest := _chest()
@@ -189,18 +193,14 @@ func _process(delta: float) -> void:
 
 
 func _throw_frame(chest: Vector3) -> Array:
-	# Three-quarter from the open side of the tee (the lantern sits on +X).
-	# The boy stays low in the portrait. The look point sits out on the water
-	# he is throwing into, so the skips cross the upper frame. Pitch stays 30–40°.
+	# Behind his back, far enough that the portrait frame holds his whole body
+	# and the water in front of him. About 8° down. The pier clearance pull
+	# used to drag this eye into his shirt, so this pose is not pulled in.
 	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
-	var side := Vector3(fwd.z, 0.0, -fwd.x)
-	# Steeper than the 31° floor so the crouch, both sandals, and the pier
-	# stay in the lower frame while the skips sit in the sea above him.
-	# Far enough that the crouch fits in the lower third, high enough that the
-	# look sits on the water he is throwing into. Pitch stays inside 30–40°.
-	var pos := chest - fwd * 2.55 + side * 0.62 + Vector3(0.0, 2.15, 0.0)
-	var look := chest + fwd * 5.60 - side * 0.20 + Vector3(0.0, -3.15, 0.0)
-	pos = _keep_clear(chest, pos)
+	# A short step to his right, still behind him, so the skip lane is not hidden by his back.
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	var pos := chest - fwd * 4.5 + right * 0.72 + Vector3(0.0, 1.02, 0.0)
+	var look := chest + fwd * 11.0 + Vector3(0.0, -1.35, 0.0)
 	look = _clamp_view_pitch(pos, look)
 	return [pos, look]
 
@@ -209,8 +209,8 @@ func _clamp_view_pitch(pos: Vector3, look: Vector3) -> Vector3:
 	var flat := Vector3(look.x - pos.x, 0.0, look.z - pos.z)
 	var span := maxf(flat.length(), 0.01)
 	var vp := atan2(pos.y - look.y, span)
-	var lo := deg_to_rad(31.0)
-	var hi := deg_to_rad(39.0)
+	var lo := deg_to_rad(5.0) if framing == "throw" else deg_to_rad(31.0)
+	var hi := deg_to_rad(12.0) if framing == "throw" else deg_to_rad(39.0)
 	if vp < lo:
 		look.y -= (tan(lo) - tan(vp)) * span
 	elif vp > hi:

@@ -48,23 +48,18 @@ void fragment() {
 	vec3 c;
 	float rough = 0.92;
 	if (wood) {
-		// One repeat is four real boards, gaps and nails included. Mips keep
-		// the gaps from turning into a checker when the pier is far away.
-		vec2 uv = vec2(wpos.x * 0.42, wpos.z * 1.15);
+		// The photo already has boards, gaps and nails. Extra floor()/hash
+		// grain flipped plank to plank on iPhone mediump: a world z around
+		// -30 has no stable fraction, so the deck strobed every frame.
+		// Coordinates are shifted into a small range before the slow sine.
+		vec2 uv = vec2(wpos.x * 0.42, (wpos.z + 40.0) * 1.15);
 		c = texture(wood_tex, uv).rgb;
-		float along = fract(wpos.z * 2.6);
-		float gap = smoothstep(0.045, 0.0, along) + smoothstep(0.955, 1.0, along);
-		c = mix(c, c * vec3(0.38, 0.3, 0.22), clamp(gap, 0.0, 1.0) * 0.8);
-		float grain = sin(wpos.x * 42.0 + vnoise(vec2(wpos.z * 1.7, 2.4)) * 6.0);
-		c *= 1.0 + grain * 0.04;
-		float plank = floor(wpos.z * 2.6);
-		c *= mix(0.88, 1.08, hash12(vec2(plank, floor(wpos.x * 2.0))));
-		float edge = smoothstep(0.12, 0.48, abs(fract(wpos.x * 1.6) - 0.5));
-		c = mix(c, c * vec3(1.14, 1.06, 0.9), edge * 0.32);
-		float wear = vnoise(vec2(wpos.x * 1.8, wpos.z * 0.35));
-		c = mix(c, c * vec3(1.18, 1.08, 0.92), smoothstep(0.58, 0.86, wear) * 0.42);
-		c = mix(c, c * vec3(0.72, 0.66, 0.58), smoothstep(0.78, 0.95, vnoise(vec2(wpos.z * 0.9, wpos.x * 2.4))) * 0.35);
-		rough = mix(0.82, 0.48, wear);
+		float z = wpos.z + 40.0;
+		float band = sin(z * 0.22) * 0.5 + 0.5;
+		c *= mix(0.96, 1.035, band);
+		float xshade = sin((wpos.x + 8.0) * 0.5) * 0.5 + 0.5;
+		c *= mix(0.985, 1.02, xshade);
+		rough = 0.74;
 	} else {
 		float d = shore_d(p);
 		float sand = smoothstep(0.28, 1.05, wpos.y) * smoothstep(-0.8, -6.5, d);
