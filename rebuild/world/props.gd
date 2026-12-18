@@ -7,6 +7,11 @@ var _lod_full: Array[MeshInstance3D] = []
 var _lod_far: Array[MeshInstance3D] = []
 var _lod_distance: Array[float] = []
 var _flames: Array[MeshInstance3D] = []
+var _bark_shader: Shader
+var _grass_shader: Shader
+var _bark_mats: Array[ShaderMaterial] = []
+var _grass_mat: ShaderMaterial
+var _flower_mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -73,6 +78,7 @@ func _ready() -> void:
 	_pier_rail(ends)
 	_ground_cover(shore_z)
 	_beach(shore_z)
+	_meadow()
 	for item in items:
 		var flame := item.get_node_or_null("Flame") as MeshInstance3D
 		if flame != null:
@@ -92,14 +98,16 @@ func _palm(at: Vector3, height: float, lean: float = 0.0, frond_len: float = 1.7
 		var dir := Vector3(cos(ang), 0.35, sin(ang))
 		var col := Color(0.14, 0.46, 0.16) if i % 2 == 0 else Color(0.30, 0.62, 0.22)
 		_frond(st, crown, dir, frond_len, col)
-	_sphere(st, crown + Vector3(0.15, -0.15, 0.1), 0.09, Color(0.45, 0.32, 0.16))
-	_sphere(st, crown + Vector3(-0.12, -0.2, -0.08), 0.08, Color(0.40, 0.28, 0.14))
+	_sphere(st, crown + Vector3(0.15, -0.15, 0.1), 0.09, Color(0.64, 0.42, 0.22))
+	_sphere(st, crown + Vector3(-0.12, -0.2, -0.08), 0.08, Color(0.62, 0.40, 0.22))
 	# Normals are already set. generate_normals() would flatten the trunk.
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = _mat(Color(1, 1, 1))
+	var bark := _bark_mat()
+	mi.material_override = bark
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var card := _palm_card(height)
+	card.material_override = bark
 	card.visible = false
 	root.add_child(card)
 	_lod_full.append(mi)
@@ -1144,6 +1152,13 @@ func _shells(at: Vector3) -> void:
 
 
 func apply_night(on: bool) -> void:
+	var k := 1.0 if on else 0.0
+	for mat in _bark_mats:
+		mat.set_shader_parameter("night_k", k)
+	if _grass_mat != null:
+		_grass_mat.set_shader_parameter("night_k", k)
+	if _flower_mat != null:
+		_flower_mat.set_shader_parameter("night_k", k)
 	for item in items:
 		var lamp := item.get_node_or_null("Lamp") as OmniLight3D
 		if lamp != null:
@@ -1167,7 +1182,6 @@ func _palm_card(height: float) -> MeshInstance3D:
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = _mat(Color(1, 1, 1))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -1289,6 +1303,153 @@ func _pier_audit() -> void:
 			print("PIER_CLIP %s (%.2f, %.2f, %.2f)" % [item.name, c.x, c.y, c.z])
 
 
+func _bark_mat() -> ShaderMaterial:
+	if _bark_shader == null:
+		_bark_shader = load("res://shaders/bark.gdshader")
+	var mat := ShaderMaterial.new()
+	mat.shader = _bark_shader
+	mat.set_shader_parameter("fade", 1.0)
+	mat.set_shader_parameter("night_k", 0.0)
+	_bark_mats.append(mat)
+	return mat
+
+
+func _wind_mat(amp: float) -> ShaderMaterial:
+	if _grass_shader == null:
+		_grass_shader = load("res://shaders/grass.gdshader")
+	var mat := ShaderMaterial.new()
+	mat.shader = _grass_shader
+	mat.set_shader_parameter("sway_amp", amp)
+	mat.set_shader_parameter("night_k", 0.0)
+	mat.set_shader_parameter("game_time", 0.0)
+	return mat
+
+
+func _meadow() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 49
+	var grass: Array[Vector3] = []
+	var flowers: Array[Vector3] = []
+	var bench := Vector2(3.2, 2.2)
+	var x := -9.2
+	while x <= 9.6 and grass.size() < 1200:
+		var near_col := absf(x - bench.x) < 3.8
+		var z := -3.2
+		while z <= 13.2 and grass.size() < 1200:
+			var near := Vector2(x, z).distance_to(bench) < 3.6
+			var jx := x + rng.randf_range(-0.1, 0.1)
+			var jz := z + rng.randf_range(-0.1, 0.1)
+			if _grass_spot_ok(jx, jz) and (near or rng.randf() < 0.72):
+				var p := Vector3(jx, IslandData.height_at(jx, jz) + 0.012, jz)
+				grass.append(p)
+				if flowers.size() < 150 and rng.randf() < (0.18 if near else 0.05):
+					flowers.append(p + Vector3(rng.randf_range(-0.05, 0.05), 0.0, rng.randf_range(-0.05, 0.05)))
+			z += 0.34 if near else 0.52
+		x += 0.34 if near_col else 0.52
+	print("MEADOW grass=%d flowers=%d" % [grass.size(), flowers.size()])
+	_grass_mat = _wind_mat(0.05)
+	_flower_mat = _wind_mat(0.028)
+	_scatter_wind(grass, _tuft_mesh(), _grass_mat, 49)
+	_scatter_wind(flowers, _flower_mesh(), _flower_mat, 53)
+
+
+func _grass_spot_ok(x: float, z: float) -> bool:
+	if _on_walk_planks(x, z):
+		return false
+	# The seated body and the slats. Tufts stay around the bench, not in the lap.
+	if absf(x - 3.2) < 0.95 and z > 1.5 and z < 3.2:
+		return false
+	if IslandData.height_at(x, z) < 0.42:
+		return false
+	if IslandData.shore_d(x, z) > -2.4:
+		return false
+	var shore := IslandData.dock_ends().x
+	if absf(x) < 1.05 and z < shore + 7.0 and z > shore - 1.2:
+		return false
+	return true
+
+
+func _tuft_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols: Array[Color] = [Color(0.32, 0.55, 0.24), Color(0.44, 0.66, 0.3), Color(0.24, 0.46, 0.18)]
+	for i in 3:
+		var yaw := float(i) * 1.05 + 0.15
+		var c := cos(yaw)
+		var s := sin(yaw)
+		var h := 0.18 + float(i) * 0.04
+		var w := 0.016
+		var lean := 0.035 + float(i) * 0.012
+		var root_l := Vector3(-s * w, 0.0, c * w)
+		var root_r := Vector3(s * w, 0.0, -c * w)
+		var tip := Vector3(c * lean, h, s * lean)
+		var tip_l := tip + Vector3(-s * w * 0.28, 0.0, c * w * 0.28)
+		var tip_r := tip + Vector3(s * w * 0.28, 0.0, -c * w * 0.28)
+		_blade(st, root_l, root_r, tip_l, tip_r, cols[i])
+	return st.commit()
+
+
+func _flower_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var leaf := Color(0.36, 0.62, 0.32)
+	for i in 3:
+		var yaw := float(i) * TAU / 3.0
+		var dir := Vector3(cos(yaw), 0.0, sin(yaw))
+		var side := Vector3(-dir.z, 0.0, dir.x) * 0.045
+		var tip := dir * 0.09 + Vector3(0, 0.02, 0)
+		_blade(st, side, -side, tip + side * 0.2, tip - side * 0.2, leaf)
+	var petal := Color(0.94, 0.62, 0.58)
+	var stem := Vector3(0, 0.11, 0)
+	_blade(st, Vector3(-0.02, 0.04, 0), Vector3(0.02, 0.04, 0), stem + Vector3(-0.028, 0.045, 0), stem + Vector3(0.028, 0.05, 0), petal)
+	_blade(st, Vector3(0, 0.04, -0.02), Vector3(0, 0.04, 0.02), stem + Vector3(0, 0.05, -0.026), stem + Vector3(0, 0.045, 0.028), Color(0.96, 0.86, 0.62))
+	return st.commit()
+
+
+func _blade(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() < 1e-10:
+		n = Vector3.UP
+	else:
+		n = n.normalized()
+	_wind_vert(st, a, n, col, 0.0)
+	_wind_vert(st, b, n, col, 0.0)
+	_wind_vert(st, c, n, col, 1.0)
+	_wind_vert(st, b, n, col, 0.0)
+	_wind_vert(st, d, n, col, 1.0)
+	_wind_vert(st, c, n, col, 1.0)
+
+
+func _wind_vert(st: SurfaceTool, p: Vector3, n: Vector3, col: Color, v: float) -> void:
+	st.set_normal(n)
+	st.set_color(col)
+	st.set_uv(Vector2(0.5, v))
+	st.add_vertex(p)
+
+
+func _scatter_wind(spots: Array[Vector3], mesh: Mesh, mat: Material, seed_n: int) -> void:
+	if spots.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_n
+	for i in spots.size():
+		var s := rng.randf_range(0.78, 1.22)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, rng.randf_range(0.82, 1.18), s))
+		mm.set_instance_transform(i, Transform3D(b, spots[i]))
+		mm.set_instance_color(i, Color(rng.randf_range(0.88, 1.06), rng.randf_range(0.92, 1.08), rng.randf_range(0.86, 1.02)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 0.45
+	add_child(mi)
+
+
 func lod_count() -> int:
 	return _lod_full.size()
 
@@ -1310,6 +1471,10 @@ func _process(_delta: float) -> void:
 			if _lod_far[i].visible != far:
 				_lod_far[i].visible = far
 	var t := Time.get_ticks_msec() / 1000.0
+	if _grass_mat != null:
+		_grass_mat.set_shader_parameter("game_time", t)
+	if _flower_mat != null:
+		_flower_mat.set_shader_parameter("game_time", t)
 	for flame in _flames:
 		var s := 0.85 + 0.2 * sin(t * 11.0) + 0.08 * sin(t * 23.0)
 		flame.scale = Vector3(s, 0.75 + 0.35 * sin(t * 9.0 + 1.0), s)

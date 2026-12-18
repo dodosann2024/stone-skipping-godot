@@ -12,6 +12,8 @@ var _font: Font
 var _log_n := 0
 var _p95 := 0.0
 var _p95_at := -20
+var _peak_phys := 0.0
+var _peak_proc := 0.0
 
 
 func _ready() -> void:
@@ -77,14 +79,20 @@ func note(delta: float, walking: bool) -> void:
 	var peak := 0.0
 	for sample in all_ms:
 		peak = maxf(peak, sample)
-	label.text = "v48\n帧 %.1f ms  最高 %.0f\nwalk p95 %.1f ms  n=%d\n图元 %d  绘制 %d+%d" % [ms, peak, p95, walk_ms.size(), vis_pr, vis_dc, sh_dc]
+	label.text = "v49\n帧 %.1f ms  最高 %.0f\nwalk p95 %.1f ms  n=%d\n图元 %d  绘制 %d+%d" % [ms, peak, p95, walk_ms.size(), vis_pr, vis_dc, sh_dc]
 	var text_size := label.get_minimum_size()
 	panel.size = text_size + Vector2(16, 14)
+	_peak_phys = maxf(_peak_phys, phys)
+	_peak_proc = maxf(_peak_proc, proc)
+	if phys > 8.0 or proc > 420.0:
+		print("SPIKE frame_ms=%.2f proc_ms=%.2f phys_ms=%.2f" % [ms, proc, phys])
 	_log_n += 1
 	if _log_n == 8 or _log_n % 45 == 0:
 		var p50 := _sorted_pct(all_ms, 0.50)
 		var ap95 := _sorted_pct(all_ms, 0.95)
-		print("PROFILE frame_ms=%.2f p50=%.2f p95=%.2f max=%.2f proc_ms=%.2f phys_ms=%.2f vis_dc=%d vis_prim=%d sh_dc=%d sh_prim=%d" % [ms, p50, ap95, peak, proc, phys, vis_dc, vis_pr, sh_dc, sh_pr])
+		print("PROFILE frame_ms=%.2f p50=%.2f p95=%.2f max=%.2f proc_ms=%.2f phys_ms=%.2f peak_proc=%.2f peak_phys=%.2f vis_dc=%d vis_prim=%d sh_dc=%d sh_prim=%d" % [ms, p50, ap95, peak, proc, phys, _peak_proc, _peak_phys, vis_dc, vis_pr, sh_dc, sh_pr])
+		_peak_phys = 0.0
+		_peak_proc = 0.0
 	if log_pace and walking:
 		print("PACE %.2f" % ms)
 

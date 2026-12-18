@@ -3,6 +3,7 @@ extends StaticBody3D
 ## One vertex list becomes the mesh and the walk collision. Rays read that body.
 
 var faces: PackedVector3Array = PackedVector3Array()
+var _down: PhysicsRayQueryParameters3D
 
 
 func _ready() -> void:
@@ -28,29 +29,31 @@ func _ready() -> void:
 
 
 func height(x: float, z: float) -> float:
-	var space := get_world_3d().direct_space_state if is_inside_tree() else null
-	if space == null:
-		return -999.0
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 12.0, z), Vector3(x, -6.0, z))
-	q.collision_mask = Constants.LAYER_GROUND
-	q.collide_with_areas = false
-	q.collide_with_bodies = true
-	var hit := space.intersect_ray(q)
+	var hit := _cast_down(x, z)
 	if hit.has("position"):
 		return float(hit.position.y)
 	return -999.0
 
 
 func normal_at(x: float, z: float) -> Vector3:
-	var space := get_world_3d().direct_space_state if is_inside_tree() else null
-	if space == null:
-		return Vector3.UP
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 12.0, z), Vector3(x, -6.0, z))
-	q.collision_mask = Constants.LAYER_GROUND
-	var hit := space.intersect_ray(q)
+	var hit := _cast_down(x, z)
 	if hit.has("normal"):
 		return (hit.normal as Vector3).normalized()
 	return Vector3.UP
+
+
+func _cast_down(x: float, z: float) -> Dictionary:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space == null:
+		return {}
+	if _down == null:
+		_down = PhysicsRayQueryParameters3D.new()
+		_down.collision_mask = Constants.LAYER_GROUND
+		_down.collide_with_areas = false
+		_down.collide_with_bodies = true
+	_down.from = Vector3(x, 12.0, z)
+	_down.to = Vector3(x, -6.0, z)
+	return space.intersect_ray(_down)
 
 
 func _build_mesh() -> ArrayMesh:

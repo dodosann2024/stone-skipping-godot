@@ -98,6 +98,11 @@ void fragment() {
 	col = mix(col * vec3(0.78, 0.86, 0.9), col, clamp(crest, 0.0, 1.0) * 0.45);
 	if (cheap < 0.5) {
 		col *= 1.0 + (vnoise(p * 0.35 + vec2(t * 0.02, 0.0)) - 0.5) * 0.08;
+		float shall = smoothstep(1.7, 0.08, max(d, 0.0)) * smoothstep(-0.2, 0.4, d);
+		vec2 cuv = p * 1.4 + vec2(t * 0.11, -t * 0.08);
+		float cau = vnoise(cuv) * vnoise(cuv * 1.8 + vec2(2.0, t * 0.05));
+		cau = smoothstep(0.26, 0.58, cau);
+		col += vec3(0.58, 0.82, 0.7) * cau * shall * 0.2 * (1.0 - night_k);
 	}
 
 	vec2 g = WK0 * 1.6 * 0.055 * cos(dot(WK0, p) * 1.6 + t * 1.3);
@@ -139,7 +144,9 @@ void fragment() {
 		if (length((wpos - CAMERA_POSITION_WORLD).xz) < 22.0) {
 			open_lace = lace(p * 0.55 + vec2(t * 0.02, -t * 0.015), 0.7) * past * 0.2;
 		}
-		foam = clamp(max(max(band, drift), open_lace), 0.0, 1.0);
+		float lip_foam = exp(-pow((d - 0.02) / 0.075, 2.0));
+		lip_foam *= 0.5 + 0.5 * lace(p * 4.4 + vec2(t * 0.07, 0.0), 0.22);
+		foam = clamp(max(max(max(band, drift), open_lace), lip_foam * 0.8), 0.0, 1.0);
 	}
 	vec3 foam_col = mix(vec3(0.97, 0.99, 1.0), vec3(0.28, 0.34, 0.44), night_k);
 	col = mix(col, foam_col, foam * mix(0.92, 0.4, night_k));
