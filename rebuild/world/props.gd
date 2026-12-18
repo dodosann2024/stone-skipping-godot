@@ -526,15 +526,34 @@ func _box(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
 
 
 func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_grad_face(st, a, b, c, d, col, col, col, col)
+
+
+func _grad_face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
 	var n := (b - a).cross(c - a)
 	if n.length_squared() < 1e-10:
 		n = Vector3.UP
 	else:
 		n = n.normalized()
-	for p in [a, b, c, b, d, c]:
+	var pts: Array[Vector3] = [a, b, c, b, d, c]
+	var cols: Array[Color] = [ca, cb, cc, cb, cd, cc]
+	for i in pts.size():
 		st.set_normal(n)
-		st.set_color(col)
-		st.add_vertex(p)
+		st.set_color(cols[i])
+		st.add_vertex(pts[i])
+
+
+func _bevel_cap(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, col: Color) -> void:
+	var btm: Array[Vector3] = [
+		Vector3(-r0, y0, -r0), Vector3(r0, y0, -r0), Vector3(r0, y0, r0), Vector3(-r0, y0, r0),
+	]
+	var top: Array[Vector3] = [
+		Vector3(-r1, y1, -r1), Vector3(r1, y1, -r1), Vector3(r1, y1, r1), Vector3(-r1, y1, r1),
+	]
+	for i in 4:
+		var j := (i + 1) % 4
+		_face(st, btm[i], btm[j], top[i], top[j], col)
+	_face(st, top[0], top[1], top[3], top[2], col.lightened(0.06))
 
 
 func _smooth_trunk(st: SurfaceTool, height: float, r0: float, r1: float) -> void:
@@ -951,9 +970,26 @@ func _lantern(at: Vector3) -> void:
 	root.name = "Lantern"
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(st, Vector3(0, 0.55, 0), Vector3(0.08, 1.1, 0.08), Color(0.32, 0.22, 0.12))
-	_box(st, Vector3(0, 1.15, 0), Vector3(0.22, 0.28, 0.22), Color(0.95, 0.82, 0.28))
-	_box(st, Vector3(0, 1.32, 0), Vector3(0.26, 0.06, 0.26), Color(0.25, 0.18, 0.1))
+	# Weathered corner posts. The glass sits inside them, not as one yellow cube.
+	var timber := Color(0.30, 0.20, 0.11)
+	var timber_hi := Color(0.42, 0.29, 0.16)
+	var posts: Array[Vector3] = [
+		Vector3(-0.105, 0.52, -0.105), Vector3(0.105, 0.52, -0.105),
+		Vector3(-0.105, 0.52, 0.105), Vector3(0.105, 0.52, 0.105),
+	]
+	for i in posts.size():
+		_box(st, posts[i], Vector3(0.046, 1.04, 0.046), timber if i % 2 == 0 else timber_hi)
+	_box(st, Vector3(0, 1.02, 0), Vector3(0.22, 0.032, 0.22), timber.darkened(0.12))
+	var glass_lo := Color(1.0, 0.62, 0.24)
+	var glass_hi := Color(0.86, 0.58, 0.28)
+	var inset := 0.058
+	var y0 := 1.05
+	var y1 := 1.24
+	_grad_face(st, Vector3(-inset, y0, inset), Vector3(inset, y0, inset), Vector3(-inset, y1, inset), Vector3(inset, y1, inset), glass_lo, glass_lo, glass_hi, glass_hi)
+	_grad_face(st, Vector3(inset, y0, -inset), Vector3(-inset, y0, -inset), Vector3(inset, y1, -inset), Vector3(-inset, y1, -inset), glass_lo, glass_lo, glass_hi, glass_hi)
+	_grad_face(st, Vector3(inset, y0, inset), Vector3(inset, y0, -inset), Vector3(inset, y1, inset), Vector3(inset, y1, -inset), glass_lo, glass_lo, glass_hi, glass_hi)
+	_grad_face(st, Vector3(-inset, y0, -inset), Vector3(-inset, y0, inset), Vector3(-inset, y1, -inset), Vector3(-inset, y1, inset), glass_lo.darkened(0.08), glass_lo.darkened(0.08), glass_hi.darkened(0.06), glass_hi.darkened(0.06))
+	_bevel_cap(st, 1.26, 1.40, 0.125, 0.07, Color(0.24, 0.16, 0.09))
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -1228,12 +1264,58 @@ func _beach_points(shore_z: float, count: int, seed_n: int, x0: float, x1: float
 func _scatter_rocks(shore_z: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Sunlit coastal limestone, with a warmer granite lump. The shared prop
-	# material left the underside a hard black face.
-	_sphere(st, Vector3(0, 0.08, 0), 0.16, Color(0.82, 0.74, 0.62))
-	_sphere(st, Vector3(0.1, 0.05, 0.06), 0.1, Color(0.70, 0.62, 0.52))
+	# One closed cobble. The old pair of spheres sat half under the sand, so
+	# the cut rim read as a hollow crescent. The seat is the origin.
+	_cobble(st)
 	st.generate_normals()
-	_place_multi(st.commit(), _beach_points(shore_z, 26, 31, -9.0, 9.0, -1.6, 2.4), 0.8, 1.6, _rock_mat())
+	_place_multi(st.commit(), _beach_points(shore_z, 26, 31, -9.0, 9.0, -1.6, 2.4), 0.85, 1.45, _rock_mat())
+
+
+func _cobble(st: SurfaceTool) -> void:
+	# A full ovoid, bottom clear of the sand. A sliced dome read as a hollow crescent.
+	_ovoid(st, 0.0, 0.0, 0.24, 0.16, 0.13, Color(0.62, 0.52, 0.40), Color(0.90, 0.82, 0.68))
+
+
+func _ovoid(st: SurfaceTool, ox: float, y0: float, height: float, rx: float, rz: float, shade: Color, sun: Color) -> void:
+	var seg := 8
+	var bands := 4
+	var pts: Array = []
+	var cols: Array = []
+	for b in bands + 1:
+		var t := float(b) / float(bands)
+		var bulge := sin(t * PI)
+		var rad := 0.34 + 0.66 * bulge
+		var y := y0 + height * t
+		var row: Array[Vector3] = []
+		var crow: Array[Color] = []
+		var lit := clampf(0.25 + t * 0.75, 0.0, 1.0)
+		var col := shade.lerp(sun, lit)
+		for s in seg:
+			var u := TAU * float(s) / float(seg)
+			var wobble := 1.0 + 0.06 * cos(u * 2.0)
+			row.append(Vector3(ox + cos(u) * rx * rad * wobble, y, sin(u) * rz * rad))
+			crow.append(col.lightened(0.04 * cos(u)))
+		pts.append(row)
+		cols.append(crow)
+	for b in bands:
+		for s in seg:
+			var s2 := (s + 1) % seg
+			var pa: Array[Vector3] = pts[b]
+			var pb: Array[Vector3] = pts[b + 1]
+			var ca: Array[Color] = cols[b]
+			var cb: Array[Color] = cols[b + 1]
+			_grad_face(st, pa[s], pa[s2], pb[s], pb[s2], ca[s], ca[s2], cb[s], cb[s2])
+	var top: Array[Vector3] = pts[bands]
+	var top_c: Array[Color] = cols[bands]
+	var apex := Vector3(ox, y0 + height, 0.0)
+	for s in seg:
+		var s2 := (s + 1) % seg
+		_grad_face(st, apex, top[s2], top[s], top[s], sun, top_c[s2], top_c[s], top_c[s])
+	var lip: Array[Vector3] = pts[0]
+	var seat := Vector3(ox, y0, 0.0)
+	for s in seg:
+		var s2 := (s + 1) % seg
+		_grad_face(st, lip[s], seat, lip[s2], seat, shade, shade, shade, shade)
 
 
 func _scatter_wood(shore_z: float) -> void:
@@ -1248,8 +1330,10 @@ func _scatter_wood(shore_z: float) -> void:
 func _scatter_shells(shore_z: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_sphere(st, Vector3(0, 0.03, 0), 0.05, Color(0.93, 0.86, 0.72))
-	_sphere(st, Vector3(0.06, 0.02, 0.02), 0.03, Color(0.95, 0.55, 0.48))
+	# Two whole pebbles, clear of each other and of the sand. Clipped spheres
+	# were the small crescents beside the cobbles.
+	_ovoid(st, -0.03, 0.0, 0.055, 0.038, 0.030, Color(0.78, 0.70, 0.58), Color(0.94, 0.88, 0.74))
+	_ovoid(st, 0.07, 0.0, 0.04, 0.024, 0.020, Color(0.72, 0.42, 0.36), Color(0.95, 0.62, 0.52))
 	st.generate_normals()
 	_place_multi(st.commit(), _beach_points(shore_z, 28, 41, -7.5, 7.5, -0.8, 1.8), 0.6, 1.2)
 
@@ -1274,7 +1358,9 @@ func _rock_mat() -> StandardMaterial3D:
 	# A warm fill so the face away from the sun is shade, not a black plane.
 	mat.emission_enabled = true
 	mat.emission = Color(0.28, 0.20, 0.12)
-	mat.emission_energy_multiplier = 0.18
+	# A light fill only. The cobble's own vertex color carries the sun.
+	mat.emission_energy_multiplier = 0.10
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
 
 

@@ -39,6 +39,7 @@ var _audit_still := 0.0
 var _audit_spot := Vector2.ZERO
 var _crouch := false
 var _throwing := false
+var _banner_result := false
 var rest_kind := ""
 var _rest_item: Fadable
 var _gmat: ShaderMaterial
@@ -300,6 +301,7 @@ func _process(delta: float) -> void:
 			if flying:
 				player.boy.arm.look_point = _stone.global_position
 	_push_skim()
+	_sync_throw_banner()
 	_prompts(delta)
 	_gallery()
 	_push_aim_guide()
@@ -871,6 +873,7 @@ func _throw() -> void:
 	if not on_tee:
 		return
 	_throwing = true
+	_banner_result = false
 	joy.value = Vector2.ZERO
 	player.stick = Vector2.ZERO
 	player.locked = true
@@ -1035,7 +1038,9 @@ func _spawn_stone(origin: Vector3, velocity: Vector3) -> void:
 	stone.settled.connect(_on_stone_settled)
 	stone.tree_exiting.connect(_forget_stone.bind(stone))
 	stone.launch(origin, velocity, amb)
-	hud.banner.text = "出手"
+	_banner_result = false
+	if hud != null and hud.banner != null:
+		hud.banner.text = "出手"
 
 
 func _forget_stone(stone: SkipStone) -> void:
@@ -1233,13 +1238,34 @@ func _release_throw_cam() -> void:
 		rig.framing = ""
 
 
+func _sync_throw_banner() -> void:
+	if hud == null or hud.banner == null or player == null:
+		return
+	if _banner_result:
+		if player.stick.length() > 0.25 and not _throwing:
+			_banner_result = false
+			hud.banner.text = ""
+		return
+	var line := ""
+	var flying := _stone != null and is_instance_valid(_stone)
+	if flying:
+		line = "水漂中" if _stone.skips >= 1 else "出手"
+	elif _throwing and player.boy != null and player.boy.arm != null and player.boy.arm.playing:
+		line = "出手" if player.boy.arm.phase >= 0.52 else "蓄力"
+	else:
+		return
+	if hud.banner.text != line:
+		hud.banner.text = line
+
+
 func _on_stone_settled(skips: int, dist: float) -> void:
 	print("STONE skips=%d dist=%.2f" % [skips, dist])
-	if skips == 5 or skips == 10 or skips == 15 or skips == 20:
-		hud.banner.text = "%d 连跳" % skips
-	else:
-		hud.banner.text = "弹跳 %d 次 · %.1f 米" % [skips, dist]
 	var better := skips > _best_skips or dist > _best_dist + 0.05
+	var line := "弹跳 %d 次\n%.1f 米" % [skips, dist]
+	if better:
+		line += "\n新纪录!"
+	_banner_result = true
+	hud.banner.text = line
 	_best_skips = maxi(_best_skips, skips)
 	_best_dist = maxf(_best_dist, dist)
 	hud.record.text = "最高纪录：弹跳 %d 次 · 最远 %.1f 米" % [_best_skips, _best_dist]
