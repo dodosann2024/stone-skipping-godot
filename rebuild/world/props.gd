@@ -970,26 +970,31 @@ func _lantern(at: Vector3) -> void:
 	root.name = "Lantern"
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Weathered corner posts. The glass sits inside them, not as one yellow cube.
-	var timber := Color(0.30, 0.20, 0.11)
-	var timber_hi := Color(0.42, 0.29, 0.16)
-	var posts: Array[Vector3] = [
-		Vector3(-0.105, 0.52, -0.105), Vector3(0.105, 0.52, -0.105),
-		Vector3(-0.105, 0.52, 0.105), Vector3(0.105, 0.52, 0.105),
-	]
-	for i in posts.size():
-		_box(st, posts[i], Vector3(0.046, 1.04, 0.046), timber if i % 2 == 0 else timber_hi)
-	_box(st, Vector3(0, 1.02, 0), Vector3(0.22, 0.032, 0.22), timber.darkened(0.12))
+	# One weathered bollard. Four legs read as a stool in the landscape frame.
+	var timber := Color(0.32, 0.21, 0.12)
+	var timber_hi := Color(0.50, 0.34, 0.18)
+	var wet := Color(0.22, 0.15, 0.09)
+	_taper(st, 0.0, 0.92, 0.062, 0.046, wet, timber_hi, 6)
+	_taper(st, 0.0, 0.16, 0.074, 0.066, wet.darkened(0.08), timber, 6)
+	_cylinder(st, Vector3(0, 0.38, 0), 0.058, 0.028, timber.darkened(0.22), 6)
+	_cylinder(st, Vector3(0, 0.90, 0), 0.078, 0.04, timber, 6)
+	_box(st, Vector3(0, 0.96, 0), Vector3(0.16, 0.028, 0.16), timber.darkened(0.1))
 	var glass_lo := Color(1.0, 0.62, 0.24)
 	var glass_hi := Color(0.86, 0.58, 0.28)
-	var inset := 0.058
-	var y0 := 1.05
-	var y1 := 1.24
+	var inset := 0.052
+	var y0 := 0.99
+	var y1 := 1.18
 	_grad_face(st, Vector3(-inset, y0, inset), Vector3(inset, y0, inset), Vector3(-inset, y1, inset), Vector3(inset, y1, inset), glass_lo, glass_lo, glass_hi, glass_hi)
 	_grad_face(st, Vector3(inset, y0, -inset), Vector3(-inset, y0, -inset), Vector3(inset, y1, -inset), Vector3(-inset, y1, -inset), glass_lo, glass_lo, glass_hi, glass_hi)
 	_grad_face(st, Vector3(inset, y0, inset), Vector3(inset, y0, -inset), Vector3(inset, y1, inset), Vector3(inset, y1, -inset), glass_lo, glass_lo, glass_hi, glass_hi)
 	_grad_face(st, Vector3(-inset, y0, -inset), Vector3(-inset, y0, inset), Vector3(-inset, y1, -inset), Vector3(-inset, y1, inset), glass_lo.darkened(0.08), glass_lo.darkened(0.08), glass_hi.darkened(0.06), glass_hi.darkened(0.06))
-	_bevel_cap(st, 1.26, 1.40, 0.125, 0.07, Color(0.24, 0.16, 0.09))
+	var frame := timber.darkened(0.06)
+	var fy := (y0 + y1) * 0.5
+	var fh := (y1 - y0) + 0.02
+	var corners: Array[Vector3] = [Vector3(-0.058, fy, -0.058), Vector3(0.058, fy, -0.058), Vector3(-0.058, fy, 0.058), Vector3(0.058, fy, 0.058)]
+	for c in corners:
+		_box(st, c, Vector3(0.016, fh, 0.016), frame)
+	_bevel_cap(st, 1.19, 1.34, 0.09, 0.048, Color(0.24, 0.16, 0.09))
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -1264,16 +1269,116 @@ func _beach_points(shore_z: float, count: int, seed_n: int, x0: float, x1: float
 func _scatter_rocks(shore_z: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# One closed cobble. The old pair of spheres sat half under the sand, so
-	# the cut rim read as a hollow crescent. The seat is the origin.
+	# Flat coastal cobble. A tall ovoid read as a pale egg on the sand.
 	_cobble(st)
 	st.generate_normals()
-	_place_multi(st.commit(), _beach_points(shore_z, 26, 31, -9.0, 9.0, -1.6, 2.4), 0.85, 1.45, _rock_mat())
+	_place_stones(st.commit(), _beach_points(shore_z, 22, 31, -9.0, 9.0, -1.6, 2.4), _rock_mat(), false)
+	var cluster := SurfaceTool.new()
+	cluster.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_limestone(cluster)
+	cluster.generate_normals()
+	_place_stones(cluster.commit(), _beach_points(shore_z, 6, 53, -8.2, 8.2, -1.4, 2.2), _rock_mat(), true)
 
 
 func _cobble(st: SurfaceTool) -> void:
-	# A full ovoid, bottom clear of the sand. A sliced dome read as a hollow crescent.
-	_ovoid(st, 0.0, 0.0, 0.24, 0.16, 0.13, Color(0.62, 0.52, 0.40), Color(0.90, 0.82, 0.68))
+	# Wider than it is tall. Darker where it sits, warmer on the sun face.
+	_flat_stone(st, 0.10, 0.22, 0.16, Color(0.38, 0.28, 0.20), Color(0.74, 0.58, 0.42))
+	_contact_disc(st, 0.26, 0.20, Color(0.26, 0.19, 0.13))
+
+
+func _limestone(st: SurfaceTool) -> void:
+	var side := Color(0.52, 0.44, 0.34)
+	var sun := Color(0.78, 0.66, 0.48)
+	var seam := Color(0.32, 0.26, 0.20)
+	_slab(st, Vector3(0.0, 0.03, 0.0), Vector3(0.36, 0.06, 0.26), side, sun, seam)
+	_slab(st, Vector3(0.04, 0.075, -0.02), Vector3(0.22, 0.045, 0.16), side.lightened(0.04), sun, seam)
+	_slab(st, Vector3(-0.05, 0.108, 0.03), Vector3(0.13, 0.034, 0.11), side.lightened(0.08), sun.lightened(0.05), seam)
+	_contact_disc(st, 0.22, 0.16, seam)
+
+
+func _flat_stone(st: SurfaceTool, height: float, rx: float, rz: float, shade: Color, sun: Color) -> void:
+	var seg := 8
+	var bands := 3
+	var pts: Array = []
+	var cols: Array = []
+	for b in bands + 1:
+		var t := float(b) / float(bands)
+		# Widest low, not through the middle, so it sits instead of standing.
+		var belly := sin(pow(t, 0.55) * PI)
+		var rad := lerpf(0.62, 1.0, belly)
+		var y := height * t
+		var lit := clampf(t * t, 0.0, 1.0)
+		var col := shade.lerp(sun, lit)
+		var row: Array[Vector3] = []
+		var crow: Array[Color] = []
+		for s in seg:
+			var u := TAU * float(s) / float(seg)
+			var wobble := 1.0 + 0.14 * cos(u * 2.0) + 0.05 * sin(u * 3.0 + 0.6)
+			row.append(Vector3(cos(u) * rx * rad * wobble, y, sin(u) * rz * rad * (1.0 + 0.06 * sin(u * 2.0))))
+			crow.append(col.lerp(shade, 0.18 * (1.0 - cos(u)) * (1.0 - t)))
+		pts.append(row)
+		cols.append(crow)
+	for b in bands:
+		for s in seg:
+			var s2 := (s + 1) % seg
+			var pa: Array[Vector3] = pts[b]
+			var pb: Array[Vector3] = pts[b + 1]
+			var ca: Array[Color] = cols[b]
+			var cb: Array[Color] = cols[b + 1]
+			_grad_face(st, pa[s], pa[s2], pb[s], pb[s2], ca[s], ca[s2], cb[s], cb[s2])
+	var top: Array[Vector3] = pts[bands]
+	var top_c: Array[Color] = cols[bands]
+	var apex := Vector3(0.0, height, 0.0)
+	for s in seg:
+		var s2 := (s + 1) % seg
+		_grad_face(st, apex, top[s2], top[s], top[s], sun, top_c[s2], top_c[s], top_c[s])
+	var lip: Array[Vector3] = pts[0]
+	var seat := Vector3.ZERO
+	for s in seg:
+		var s2 := (s + 1) % seg
+		_grad_face(st, lip[s], seat, lip[s2], seat, shade, shade, shade, shade)
+
+
+func _slab(st: SurfaceTool, center: Vector3, size: Vector3, side: Color, sun: Color, seam: Color) -> void:
+	var h := size * 0.5
+	var corners: Array[Vector3] = [
+		center + Vector3(-h.x, -h.y, -h.z), center + Vector3(h.x, -h.y, -h.z),
+		center + Vector3(-h.x, h.y, -h.z), center + Vector3(h.x, h.y, -h.z),
+		center + Vector3(-h.x, -h.y, h.z), center + Vector3(h.x, -h.y, h.z),
+		center + Vector3(-h.x, h.y, h.z), center + Vector3(h.x, h.y, h.z),
+	]
+	_grad_face(st, corners[2], corners[3], corners[6], corners[7], sun, sun, sun, sun)
+	_face(st, corners[0], corners[4], corners[1], corners[5], seam)
+	_face(st, corners[0], corners[2], corners[4], corners[6], side)
+	_face(st, corners[1], corners[5], corners[3], corners[7], side.darkened(0.06))
+	_face(st, corners[4], corners[6], corners[5], corners[7], side.lightened(0.04))
+	_face(st, corners[0], corners[1], corners[2], corners[3], side.darkened(0.04))
+
+
+func _contact_disc(st: SurfaceTool, rx: float, rz: float, col: Color) -> void:
+	var seg := 6
+	var y := 0.008
+	for i in seg:
+		var a0 := TAU * float(i) / float(seg)
+		var a1 := TAU * float(i + 1) / float(seg)
+		var p0 := Vector3(cos(a0) * rx, y, sin(a0) * rz)
+		var p1 := Vector3(cos(a1) * rx, y, sin(a1) * rz)
+		_grad_face(st, Vector3.ZERO, p1, p0, p0, col, col.lightened(0.04), col, col)
+
+
+func _taper(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, lo: Color, hi: Color, sides: int) -> void:
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var wob0 := 1.0 + 0.035 * sin(float(i) * 1.7)
+		var wob1 := 1.0 + 0.035 * sin(float(i + 1) * 1.7)
+		var p0 := Vector3(cos(a0) * r0 * wob0, y0, sin(a0) * r0 * wob0)
+		var p1 := Vector3(cos(a1) * r0 * wob1, y0, sin(a1) * r0 * wob1)
+		var q0 := Vector3(cos(a0) * r1 * wob0, y1, sin(a0) * r1 * wob0)
+		var q1 := Vector3(cos(a1) * r1 * wob1, y1, sin(a1) * r1 * wob1)
+		var shade := lo if i % 2 == 0 else lo.darkened(0.07)
+		var top := hi if i % 2 == 0 else hi.darkened(0.05)
+		_grad_face(st, p0, p1, q0, q1, shade, shade, top, top)
 
 
 func _ovoid(st: SurfaceTool, ox: float, y0: float, height: float, rx: float, rz: float, shade: Color, sun: Color) -> void:
@@ -1351,7 +1456,7 @@ func _scatter_grass(shore_z: float) -> void:
 func _rock_mat() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(1.08, 1.02, 0.94)
+	mat.albedo_color = Color(1.0, 0.96, 0.88)
 	mat.roughness = 0.84
 	mat.metallic = 0.0
 	mat.metallic_specular = 0.08
@@ -1362,6 +1467,38 @@ func _rock_mat() -> StandardMaterial3D:
 	mat.emission_energy_multiplier = 0.10
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
+
+
+func _place_stones(mesh: Mesh, spots: Array[Vector3], mat: Material, cluster: bool) -> void:
+	if spots.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = spots.size() * 29 + (7 if cluster else 3)
+	for i in spots.size():
+		var sx := rng.randf_range(0.85, 1.4)
+		var sy := rng.randf_range(0.45, 0.82)
+		var sz := rng.randf_range(0.72, 1.25)
+		if cluster:
+			sx = rng.randf_range(0.9, 1.3)
+			sy = rng.randf_range(0.82, 1.12)
+			sz = rng.randf_range(0.85, 1.25)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sx, sy, sz))
+		mm.set_instance_transform(i, Transform3D(b, spots[i]))
+		var warm := rng.randf()
+		var tint := Color(1.02, 0.94, 0.82).lerp(Color(0.90, 0.86, 0.76), warm)
+		if rng.randf() < 0.3:
+			tint = Color(0.86, 0.84, 0.76)
+		mm.set_instance_color(i, tint)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 func _place_multi(mesh: Mesh, spots: Array[Vector3], s0: float, s1: float, mat: Material = null) -> void:

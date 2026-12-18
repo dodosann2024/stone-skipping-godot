@@ -14,6 +14,8 @@ var lie_btn: Button
 var pose_btn: Button
 var up_btn: Button
 var banner: Label
+var banner_body: Label
+var banner_gold: Label
 var banner_pill: Panel
 var sound_tip: Label
 var aim_box: Control
@@ -123,10 +125,18 @@ func _ready() -> void:
 	_reparent_hint(sound_tip)
 	_reparent_hint(hint)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	banner.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	banner.clip_text = false
 	banner.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_reparent_banner()
+	# banner keeps the plain string the game sets. The pill draws body and the
+	# gold record line separately so the third line cannot spill the border.
+	banner.visible = false
+	banner_body = _label("", Vector2.ZERO, 16)
+	banner_gold = _label("", Vector2.ZERO, 16)
+	banner_gold.add_theme_color_override("font_color", Color(0.96, 0.80, 0.38))
+	_reparent_banner_line(banner_body)
+	_reparent_banner_line(banner_gold)
 	_aim_panel()
 	resized.connect(_fit_chrome)
 	get_viewport().size_changed.connect(_fit_chrome)
@@ -347,15 +357,25 @@ func _process(_delta: float) -> void:
 
 
 func _reparent_banner() -> void:
-	if banner == null or banner_pill == null:
+	_reparent_banner_line(banner)
+
+
+func _reparent_banner_line(lab: Label) -> void:
+	if lab == null or banner_pill == null:
 		return
-	if banner.get_parent() != banner_pill:
-		var parent := banner.get_parent()
+	if lab.get_parent() != banner_pill:
+		var parent := lab.get_parent()
 		if parent != null:
-			parent.remove_child(banner)
-		banner_pill.add_child(banner)
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner.layout_mode = 0
+			parent.remove_child(lab)
+		banner_pill.add_child(lab)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.layout_mode = 0
+	lab.clip_text = false
+	lab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lab.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	lab.add_theme_constant_override("line_spacing", 2)
 
 
 func _reparent_hint(lab: Label) -> void:
@@ -463,7 +483,12 @@ func _place_hint_pill(vp: Vector2) -> void:
 func _line_width(text: String, font_size: int) -> float:
 	if _font == null:
 		return float(text.length()) * float(font_size)
-	return _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	if _font is FontFile:
+		for fb in (_font as FontFile).fallbacks:
+			if fb is Font:
+				w = maxf(w, (fb as Font).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	return w
 
 
 func _seat_hint_line(lab: Label, x: float, y: float, w: float, h: float, font_size: int) -> void:
@@ -480,65 +505,119 @@ func _seat_hint_line(lab: Label, x: float, y: float, w: float, h: float, font_si
 
 func _place_banner(vp: Vector2) -> void:
 	# Upper sky only. Stepping past the debug panel lands the pill on the boy's hat.
-	if banner_pill == null or banner == null:
+	if banner_pill == null or banner == null or banner_body == null or banner_gold == null:
 		return
 	if banner.text == "":
 		banner_pill.visible = false
+		banner_body.visible = false
+		banner_gold.visible = false
 		_banner_sig = ""
 		return
 	if vp.x < 50.0:
 		return
+	var body := PackedStringArray()
+	var gold := ""
+	for part in banner.text.split("\n", false):
+		var line := part.strip_edges()
+		if line == "":
+			continue
+		if line == "新纪录!":
+			gold = line
+		else:
+			body.append(line)
+	if body.is_empty() and gold == "":
+		banner_pill.visible = false
+		return
 	banner_pill.visible = true
-	var lines := banner.text.split("\n")
-	var rail_left := vp.x - 140.0
-	var blockers := _banner_blockers(vp)
+	banner.visible = false
+	# Right of the aim panel, left of the rail, under the record line.
+	# The record control is 280 px wide, so a search that treats it as a wall
+	# finds no slot and the old fallback sat the pill on the sliders.
+	var slot_left := 8.0
+	if aim_box != null and aim_box.visible:
+		slot_left = aim_box.get_global_rect().end.x + 4.0
+	var slot_right := vp.x - 136.0 - 4.0
 	var font_size := 16
-	var pad_x := 10.0
+	var pad_x := 12.0
+	var pad_y := 12.0
 	var inner := 48.0
+	var text_h := 20.0
 	var pill_w := 76.0
-	var pill_h := 32.0
-	var x := 12.0
-	var y := 64.0
-	var placed := false
+	var pill_h := 44.0
+	var y := 68.0
 	while font_size >= 12:
-		inner = 0.0
-		for line in lines:
-			inner = maxf(inner, _line_width(line, font_size))
+		var block := _banner_block(body, gold, font_size)
+		inner = block.x
+		text_h = block.y
 		pill_w = inner + pad_x * 2.0
-		pill_h = (float(font_size) + 3.0) * float(lines.size()) + 12.0
-		var sky_bottom := minf(176.0, vp.y * 0.30)
-		var try_y := 64.0
-		while try_y + pill_h <= sky_bottom:
-			var gap := _banner_gap(try_y, pill_h, pill_w, vp.x * 0.5, blockers, rail_left)
-			if gap.x >= 0.0:
-				x = gap.x
-				y = try_y
-				placed = true
-				break
-			try_y += 6.0
-		if placed:
+		pill_h = text_h + pad_y * 2.0
+		if pill_w <= slot_right - slot_left and y + pill_h <= 186.0:
 			break
 		font_size -= 1
-	if not placed:
+	if font_size < 12:
 		font_size = 12
-		inner = 0.0
-		for line in lines:
-			inner = maxf(inner, _line_width(line, font_size))
+		var block2 := _banner_block(body, gold, font_size)
+		inner = block2.x
+		text_h = block2.y
 		pill_w = inner + pad_x * 2.0
-		pill_h = (float(font_size) + 3.0) * float(lines.size()) + 12.0
-		x = clampf((rail_left - pill_w) * 0.5, 8.0, maxf(8.0, rail_left - pill_w))
-		y = 64.0
+		pill_h = text_h + pad_y * 2.0
+	var x := slot_left
+	if aim_box == null or not aim_box.visible:
+		x = clampf((slot_right - pill_w) * 0.5, 8.0, maxf(8.0, slot_right - pill_w))
 	banner_pill.layout_mode = 0
 	banner_pill.position = Vector2(x, y)
 	banner_pill.size = Vector2(pill_w, pill_h)
-	banner.layout_mode = 0
-	banner.position = Vector2(pad_x, 0.0)
-	banner.size = Vector2(inner, pill_h)
-	banner.add_theme_font_size_override("font_size", font_size)
-	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var step := _line_box(font_size) + 2.0
+	var body_h := step * float(body.size()) - (2.0 if body.size() > 0 else 0.0)
+	_seat_banner_line(banner_body, "\n".join(body), pad_x, pad_y, inner, maxf(body_h, step), font_size, body.size() > 0)
+	var gold_y := pad_y + (body_h + 2.0 if body.size() > 0 else 0.0)
+	_seat_banner_line(banner_gold, gold, pad_x, gold_y, inner, step, font_size, gold != "")
 	_banner_sig = banner.text
-	print("BANNER_RECT %.0f %.0f %.0f %.0f %s" % [x, y, pill_w, pill_h, banner.text.replace("\n", " / ")])
+	print("BANNER_RECT %.0f %.0f %.0f %.0f pad=%.0f %.0f lines=%d %s" % [x, y, pill_w, pill_h, pad_x, pad_y, body.size() + (1 if gold != "" else 0), banner.text.replace("\n", " / ")])
+
+
+func _banner_block(body: PackedStringArray, gold: String, font_size: int) -> Vector2:
+	var inner := 0.0
+	for line in body:
+		inner = maxf(inner, _line_width(line, font_size))
+	if gold != "":
+		inner = maxf(inner, _line_width(gold, font_size))
+	var n := body.size() + (1 if gold != "" else 0)
+	var step := _line_box(font_size) + 2.0
+	var text_h := step * float(maxi(n, 1)) - 2.0
+	# A few pixels under the measured em box, so a CJK descent stays inside the pad.
+	text_h += 4.0
+	return Vector2(maxf(inner, 36.0), text_h)
+
+
+func _line_box(font_size: int) -> float:
+	var h := float(font_size) + 8.0
+	var fonts: Array[Font] = []
+	if _font != null:
+		fonts.append(_font)
+		if _font is FontFile:
+			for fb in (_font as FontFile).fallbacks:
+				if fb is Font:
+					fonts.append(fb)
+	for f in fonts:
+		h = maxf(h, f.get_height(font_size))
+		h = maxf(h, f.get_string_size("新纪录!", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).y)
+	return h
+
+
+func _seat_banner_line(lab: Label, text: String, x: float, y: float, w: float, h: float, font_size: int, show: bool) -> void:
+	lab.visible = show
+	lab.text = text
+	lab.layout_mode = 0
+	lab.position = Vector2(x, y)
+	lab.size = Vector2(w, h)
+	lab.clip_text = false
+	lab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lab.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	lab.add_theme_font_size_override("font_size", font_size)
+	lab.add_theme_constant_override("line_spacing", 2)
 
 
 func _banner_blockers(vp: Vector2) -> Array[Rect2]:
