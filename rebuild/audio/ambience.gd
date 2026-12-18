@@ -4,6 +4,8 @@ extends Node
 var ocean: AudioStreamPlayer
 var steps: Array[AudioStreamPlayer] = []
 var splash_player: AudioStreamPlayer
+var _plips: Array[AudioStreamPlayer] = []
+var _layers: Array[AudioStreamPlayer] = []
 var muted := false
 var _primed := false
 
@@ -21,10 +23,20 @@ func _ready() -> void:
 		p.volume_db = -8.0
 		add_child(p)
 		steps.append(p)
-	splash_player = AudioStreamPlayer.new()
-	splash_player.stream = _splash_wav()
-	splash_player.volume_db = -6.0
-	add_child(splash_player)
+	# 0 is the sink. 1..7 rise in pitch with each skip.
+	for i in 8:
+		var p := AudioStreamPlayer.new()
+		p.stream = _plip_wav(i)
+		p.volume_db = -7.0 if i > 0 else -9.0
+		add_child(p)
+		_plips.append(p)
+	for kind in ["sand", "grass", "wood"]:
+		var layer := AudioStreamPlayer.new()
+		layer.stream = _foot_wav(kind)
+		layer.volume_db = -12.0
+		add_child(layer)
+		_layers.append(layer)
+	splash_player = _plips[1]
 
 
 func start() -> void:
@@ -33,45 +45,101 @@ func start() -> void:
 
 
 func prime() -> void:
-	# First play() of a step or the splash used to stall a later frame.
+	# First play() of a step or a plip used to stall a later frame.
 	if _primed:
 		return
 	_primed = true
-	for p in steps:
+	var players: Array[AudioStreamPlayer] = []
+	players.append_array(steps)
+	players.append_array(_plips)
+	players.append_array(_layers)
+	for p in players:
 		if p.stream == null:
 			continue
 		var db := p.volume_db
 		p.volume_db = -80.0
 		p.play()
 		p.volume_db = db
-	if splash_player != null and splash_player.stream != null:
-		var db2 := splash_player.volume_db
-		splash_player.volume_db = -80.0
-		splash_player.play()
-		splash_player.volume_db = db2
 
 
-func splash() -> void:
-	if muted or splash_player == null or splash_player.stream == null:
+func splash(skip: int = 1) -> void:
+	if muted or _plips.is_empty():
 		return
-	splash_player.play()
+	var i := 0 if skip <= 0 else clampi(skip, 1, _plips.size() - 1)
+	var p := _plips[i]
+	if p.stream == null:
+		return
+	p.play()
 
 
-func _splash_wav() -> AudioStreamWAV:
+func _plip_wav(index: int) -> AudioStreamWAV:
 	var rate := 22050
-	var n := 4200
+	var sink := index == 0
+	var dur := 0.16 if sink else 0.10
+	var n := int(rate * dur)
 	var data := PackedByteArray()
 	data.resize(n * 2)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 42
+	rng.seed = 70 + index
+	var freq := 240.0 if sink else (520.0 + float(index - 1) * 78.0)
+	var phase := 0.0
 	for i in n:
 		var t := float(i) / float(rate)
-		var env := exp(-t * 14.0)
-		var s := sin(t * TAU * 380.0) * 0.35 + (rng.randf() * 2.0 - 1.0) * 0.45
-		s *= env
+		var u := t / dur
+		var glide := freq * (1.0 + (0.02 if sink else 0.09) * u)
+		phase += TAU * glide / float(rate)
+		var env := exp(-t * (8.0 if sink else 22.0))
+		var tone := sin(phase) * (0.22 if sink else 0.55)
+		var fizz := (rng.randf() * 2.0 - 1.0) * exp(-t * (6.0 if sink else 36.0)) * (0.55 if sink else 0.28)
+		var s := (tone + fizz) * env
 		var v := int(clampf(s, -1.0, 1.0) * 28000.0)
 		data[i * 2] = v & 255
 		data[i * 2 + 1] = (v >> 8) & 255
+	return _wav(rate, data)
+
+
+func _foot_wav(kind: String) -> AudioStreamWAV:
+	var rate := 22050
+	var dur := 0.09
+	var freq := 140.0
+	var noise_w := 0.35
+	var tone_w := 0.4
+	var decay := 28.0
+	if kind == "wood":
+		dur = 0.045
+		freq = 680.0
+		noise_w = 0.12
+		tone_w = 0.7
+		decay = 55.0
+	elif kind == "grass":
+		dur = 0.08
+		freq = 95.0
+		noise_w = 0.18
+		tone_w = 0.45
+		decay = 24.0
+	else:
+		dur = 0.11
+		freq = 120.0
+		noise_w = 0.62
+		tone_w = 0.16
+		decay = 16.0
+	var n := int(rate * dur)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90 + kind.length()
+	for i in n:
+		var t := float(i) / float(rate)
+		var env := exp(-t * decay)
+		var s := sin(t * TAU * freq) * tone_w + (rng.randf() * 2.0 - 1.0) * noise_w
+		s *= env
+		var v := int(clampf(s, -1.0, 1.0) * 24000.0)
+		data[i * 2] = v & 255
+		data[i * 2 + 1] = (v >> 8) & 255
+	return _wav(rate, data)
+
+
+func _wav(rate: int, data: PackedByteArray) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = rate
@@ -84,11 +152,22 @@ func foot(kind: String) -> void:
 	if muted:
 		return
 	var i := 0
+	var pitch := 0.82
+	var layer := 0
 	if kind == "grass":
 		i = 1
+		pitch = 0.94
+		layer = 1
 	elif kind == "wood":
 		i = 2
+		pitch = 1.16
+		layer = 2
 	elif kind == "water":
 		i = 3
+		pitch = 1.0
+		layer = -1
 	if i < steps.size() and steps[i].stream != null:
+		steps[i].pitch_scale = pitch
 		steps[i].play()
+	if layer >= 0 and layer < _layers.size() and _layers[layer].stream != null:
+		_layers[layer].play()

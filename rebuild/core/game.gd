@@ -55,6 +55,7 @@ func _ready() -> void:
 	if q.contains("debug=1") or q.contains("route=1"):
 		dbg.on = true
 		dbg.visible = true
+		print(SkipStone.determinism_line())
 	if q.contains("route=1"):
 		player.route = true
 	if q.contains("occ=0"):
@@ -838,6 +839,7 @@ func _spawn_stone(origin: Vector3, velocity: Vector3) -> void:
 func _forget_stone(stone: SkipStone) -> void:
 	if _stone == stone:
 		_stone = null
+	_release_throw_cam()
 
 
 func _push_skim() -> void:
@@ -920,12 +922,15 @@ func _warm_group_multimesh(card: Mesh) -> Node3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = true
 	mm.mesh = card
 	mm.instance_count = 2
 	mm.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(-0.02, 0, 0)))
 	mm.set_instance_transform(1, Transform3D(Basis.IDENTITY, Vector3(0.02, 0, 0)))
 	mm.set_instance_color(0, Color(0.9, 1.0, 0.85))
 	mm.set_instance_color(1, Color(1.0, 0.95, 0.9))
+	mm.set_instance_custom_data(0, Color(0, 0, 0, 0))
+	mm.set_instance_custom_data(1, Color(1, 0.9, 0, 0))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = grass
@@ -1014,10 +1019,20 @@ func _on_throw_done() -> void:
 		player.boy.ik.paused = false
 		player.boy.ik.both_down = false
 		player.boy.ik.contact_y = 0.0
-	rig.framing = ""
+	_release_throw_cam()
+
+
+func _release_throw_cam() -> void:
+	if _throwing:
+		return
+	if _stone != null and is_instance_valid(_stone):
+		return
+	if rig != null:
+		rig.framing = ""
 
 
 func _on_stone_settled(skips: int, dist: float) -> void:
+	print("STONE skips=%d dist=%.2f" % [skips, dist])
 	if skips == 5 or skips == 10 or skips == 15 or skips == 20:
 		hud.banner.text = "%d 连跳" % skips
 	else:

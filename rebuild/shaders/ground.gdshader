@@ -104,8 +104,12 @@ void fragment() {
 		c = mix(c, c * vec3(0.82, 0.9, 0.78), clump * sand * 0.35);
 		float sea = sea_y(p, t);
 		float hab = wpos.y - sea;
-		float wet = (1.0 - smoothstep(0.0, 0.22, hab)) * smoothstep(-1.4, 0.2, d);
-		c = mix(c, vec3(0.42, 0.38, 0.28), clamp(wet, 0.0, 1.0) * 0.8);
+		// Darkest on the wet lip where the sand meets the sea, fading up the beach.
+		float wet_h = 1.0 - smoothstep(0.0, 0.72, hab);
+		float wet_d = smoothstep(-2.4, -0.05, d) * (1.0 - smoothstep(0.15, 1.35, d));
+		float wet = clamp(wet_h * wet_d, 0.0, 1.0);
+		vec3 wet_col = mix(vec3(0.24, 0.21, 0.15), vec3(0.40, 0.36, 0.26), smoothstep(0.0, 0.7, hab));
+		c = mix(c, wet_col, wet * 0.86);
 		if (cheap < 0.5) {
 			// Smooth scales only. floor() made a square cell the close camera read as pixels.
 			float fq = fwidth(p.x);
@@ -115,10 +119,12 @@ void fragment() {
 			float cau = vnoise(p * 2.1 + vec2(t * 0.12, -t * 0.07));
 			cau = smoothstep(0.5, 0.78, cau) * clamp(wet, 0.0, 1.0);
 			c += vec3(0.42, 0.55, 0.4) * cau * 0.16;
-			float cyc = fract(t * 0.105 + vnoise(p * 0.18) * 0.6);
-			float rim = exp(-pow(hab / 0.08, 2.0)) * (1.0 - smoothstep(0.2, 0.55, cyc));
-			rim *= lace(p * 3.5 + vec2(t * 0.05, 0.0), 0.15);
-			c = mix(c, vec3(0.95, 0.97, 0.96), clamp(rim, 0.0, 1.0) * smoothstep(-0.5, 0.2, d));
+			float wash = 0.55 + 0.45 * sin(t * 0.85 + p.x * 0.35);
+			float reach = mix(0.0, 0.16, wash);
+			float rim = exp(-pow((hab - reach) / 0.055, 2.0));
+			rim *= 0.35 + 0.65 * lace(p * 3.2 + vec2(t * 0.06, t * 0.02), 0.28);
+			rim *= smoothstep(-0.35, 0.05, d) * (1.0 - smoothstep(0.08, 0.7, d));
+			c = mix(c, vec3(0.95, 0.97, 0.96), clamp(rim, 0.0, 0.72));
 		} else {
 			c = mix(c, vec3(0.93, 0.95, 0.94), clamp(1.0 - smoothstep(0.0, 0.12, abs(hab)), 0.0, 1.0) * smoothstep(-0.4, 0.15, d) * 0.55);
 		}

@@ -41,7 +41,7 @@ func _ready() -> void:
 		_drops.append(_hide(_node(drop_mesh, Color(1, 1, 1, 1), false)))
 	for i in 24:
 		_crumbs.append(_hide(_node(crumb_mesh, Color(0.95, 0.94, 0.90, 0.42), true)))
-	for i in 12:
+	for i in 16:
 		var disc := _hide(_node(disc_small, Color(1, 1, 1, 1), true))
 		disc.set_meta("small", disc_small)
 		disc.set_meta("foam", disc_foam)
@@ -74,24 +74,27 @@ func hush() -> void:
 
 
 func burst(at: Vector3, plunk: bool) -> void:
-	var n := 8 if plunk else 16
+	var n := 8 if plunk else 18
 	for i in n:
 		var drop := _take(_drops, _di)
 		_di = (_di + 1) % _drops.size()
 		var ang := TAU * float(i) / float(n)
-		var ring := 0.18 if i < 10 else 0.08
-		var rise := 2.2
-		var out := 3.4
+		var ring := 0.16 if i < 10 else 0.07
+		var rise := 2.4
+		var out := 3.6
 		if not plunk:
-			# A flat crown of white droplets, not a vertical splash.
-			rise = 0.85 if i < 10 else 1.7
-			out = 4.6 if i < 10 else 2.4
-			ring = 0.22 if i < 10 else 0.1
-		drop.set_meta("life", 0.5)
-		drop.set_meta("born", 0.5)
+			# A flat crown of white droplets, then a few that kick higher.
+			rise = 0.7 if i < 12 else 1.9
+			out = 5.2 if i < 12 else 2.2
+			ring = 0.20 if i < 12 else 0.08
+		drop.set_meta("life", 0.42)
+		drop.set_meta("born", 0.42)
 		drop.set_meta("vel", Vector3(cos(ang) * ring * out, rise, sin(ang) * ring * out))
 		drop.set_meta("pin", false)
-		drop.global_position = at + Vector3(cos(ang) * ring, 0.08, sin(ang) * ring)
+		var mat := drop.material_override as StandardMaterial3D
+		if mat != null:
+			mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+		drop.global_position = at + Vector3(cos(ang) * ring, 0.06, sin(ang) * ring)
 	_pin(at, 0.08, Color(0.02, 0.04, 0.06, 0.7), 0.45, false)
 	if plunk:
 		var col := _take(_cols, _ci)
@@ -103,11 +106,13 @@ func burst(at: Vector3, plunk: bool) -> void:
 		_restore(col, 0.85)
 		col.global_position = at + Vector3(0, 0.36, 0)
 	else:
-		var inner := _pin(at, 0.26, Color(1.0, 1.0, 1.0, 0.72), 0.85, true)
+		var glint := _pin(at, 0.05, Color(1.0, 0.98, 0.88, 0.95), 0.16, false)
+		glint.set_meta("grow", 5.2)
+		var inner := _pin(at, 0.28, Color(1.0, 1.0, 1.0, 0.95), 0.85, true)
 		inner.mesh = inner.get_meta("inner")
-		inner.set_meta("grow", 2.4)
-		var outer := _pin(at, 0.26, Color(0.96, 0.99, 1.0, 0.55), 1.05, true)
-		outer.set_meta("grow", 4.4)
+		inner.set_meta("grow", 4.2)
+		var outer := _pin(at, 0.34, Color(0.97, 0.99, 1.0, 0.82), 1.15, true)
+		outer.set_meta("grow", 6.4)
 
 
 func crumb(at: Vector3) -> void:
