@@ -125,6 +125,11 @@ func _move(inp: Vector2, delta: float) -> void:
 			var align := lerpf(0.18, 1.0, face)
 			if speed < 0.42 and err > 0.75:
 				align *= 0.45
+			# A reversal still faces the old way for a moment. On the sea lip
+			# that arc points off the boards, so he turns in place instead.
+			if err > 1.2:
+				align = minf(align, 0.06)
+				speed = minf(speed, 0.08)
 			target *= align
 	else:
 		running = false

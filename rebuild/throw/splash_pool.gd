@@ -12,8 +12,8 @@ var _ci := 0
 
 func _ready() -> void:
 	var drop_mesh := SphereMesh.new()
-	drop_mesh.radius = 0.026
-	drop_mesh.height = 0.06
+	drop_mesh.radius = 0.04
+	drop_mesh.height = 0.09
 	drop_mesh.radial_segments = 6
 	drop_mesh.rings = 3
 	var crown_mesh := _crown_mesh()
@@ -66,7 +66,7 @@ func burst(at: Vector3, plunk: bool, travel: Vector3 = Vector3(0, 0, -1), power:
 	if plunk:
 		k = minf(k, 0.4)
 	_crown(at, dir, side, k, plunk)
-	var n := 8 if plunk else int(round(lerpf(9.0, 14.0, k)))
+	var n := 8 if plunk else int(round(lerpf(12.0, 16.0, k)))
 	for i in n:
 		var drop := _take(_drops, _di)
 		_di = (_di + 1) % _drops.size()
@@ -81,7 +81,7 @@ func burst(at: Vector3, plunk: bool, travel: Vector3 = Vector3(0, 0, -1), power:
 			lift *= 0.75
 		var spread := side * sin(ang) * lerpf(0.7, 1.8, k)
 		var vel := dir * (cos(ang) * fwd_v) + Vector3.UP * lift + spread
-		var life := 0.88
+		var life := 1.15
 		drop.set_meta("life", life)
 		drop.set_meta("born", life)
 		drop.set_meta("vel", vel)
@@ -110,14 +110,14 @@ func _crown(at: Vector3, dir: Vector3, side: Vector3, k: float, plunk: bool) -> 
 	crown.set_meta("dir", dir)
 	crown.set_meta("side", side)
 	crown.set_meta("pk", k)
-	var h := lerpf(0.36, 0.72, k)
+	var h := lerpf(0.28, 0.48, k)
 	crown.set_meta("peak_h", h)
-	var wide := lerpf(0.62, 1.05, k)
+	var wide := lerpf(0.38, 0.62, k)
 	crown.scale = Vector3(wide, h / 0.7, wide)
 	_aim_crown(crown, at, dir, side, h)
 	var mat := crown.material_override as StandardMaterial3D
 	if mat != null:
-		mat.albedo_color = Color(0.96, 0.99, 1.0, 0.82)
+		mat.albedo_color = Color(0.94, 0.98, 1.0, 0.40)
 
 
 func _aim_crown(crown: MeshInstance3D, at: Vector3, dir: Vector3, side: Vector3, h: float) -> void:

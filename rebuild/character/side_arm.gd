@@ -115,14 +115,15 @@ func _process_modification_with_delta(delta: float) -> void:
 	_set_nudge(skel, fwd * front - right * 0.05, fwd * back + right * 0.07)
 	var shoulder := _world(skel, _bi[0])
 	var deck_y := skel.global_position.y
-	# Waist height above the feet. Parallel to the water the whole way.
-	# Skeleton origin sits below the deck. These additives land the hand at
-	# about 0.50 m (crouch) and 0.68 m (stand) above the 0.8 m deck.
-	var arm_y := deck_y + (0.52 if crouch else 0.70)
-	var rest := Vector3(shoulder.x, arm_y, shoulder.z) - fwd * 0.06 + right * 0.20
-	var cocked := Vector3(shoulder.x, arm_y, shoulder.z) - fwd * 0.22 + right * 0.34
-	var whip_pt := Vector3(shoulder.x, arm_y, shoulder.z) + fwd * 0.40 + right * 0.06
-	var across := Vector3(shoulder.x, arm_y, shoulder.z) + fwd * 0.18 - right * 0.36
+	# The whip used to reach 0.40 m forward and the wrist rode up to the shoulder:
+	# crouch release landed at 0.61 m above the deck, stand at 0.74 m.
+	# Bands are 0.46–0.56 m crouched and 0.62–0.72 m standing. A shorter reach
+	# keeps the elbow bent so the wrist can sit in the band instead of locking straight.
+	var arm_y := deck_y + (0.40 if crouch else 0.61)
+	var rest := Vector3(shoulder.x, arm_y, shoulder.z) - fwd * 0.04 + right * 0.16
+	var cocked := Vector3(shoulder.x, arm_y, shoulder.z) - fwd * 0.14 + right * 0.26
+	var whip_pt := Vector3(shoulder.x, arm_y, shoulder.z) + fwd * 0.26 + right * 0.05
+	var across := Vector3(shoulder.x, arm_y, shoulder.z) + fwd * 0.12 - right * 0.26
 	var hand := rest.lerp(cocked, smoothstep(0.0, 0.36, s))
 	if s >= 0.36:
 		hand = cocked.lerp(whip_pt, smoothstep(0.36, 0.58, s))
@@ -155,11 +156,15 @@ func _process_modification_with_delta(delta: float) -> void:
 		_curl_fingers(skel, 0.38)
 	else:
 		_curl_fingers(skel, clampf(1.0 - (s - 0.46) / 0.14, 0.0, 1.0))
+	# Balance arm. A hand in front of the shoulder folds into the chin, and a
+	# full-reach target drops the elbow onto the hip. Bent elbow out to his
+	# left, hand at the ribs, so the behind view is an open shoulder.
 	var lsh := _world(skel, _bi[3])
-	var aim := lsh + fwd * 0.32 + Vector3.UP * 0.14 - right * 0.06
+	var aim := lsh - right * 0.20 + fwd * 0.05 - Vector3.UP * 0.06
 	if s > 0.55:
-		aim = lsh + fwd * 0.16 + Vector3.UP * 0.26 + right * 0.04
-	_solve(skel, _bi[3], _bi[4], _bi[5], aim, Vector3.UP + fwd * 0.4)
+		aim = lsh - right * 0.18 + fwd * 0.03 - Vector3.UP * 0.05
+	var lpole := -right * 1.15 + Vector3.UP * 0.22
+	_solve(skel, _bi[3], _bi[4], _bi[5], aim, lpole)
 	# Eyes stay on the water ahead, including through the coil.
 	var gaze := skel.global_position + fwd * 8.0 + Vector3(0, 0.35, 0)
 	if look_on:
