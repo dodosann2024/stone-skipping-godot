@@ -17,7 +17,11 @@ var live := false
 var night := false
 var sun: DirectionalLight3D
 var water_mat: ShaderMaterial
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
+var _aiming := false
+var _guide_was := -1
+var _hud_laid_out := false
+var _gallery_cmd := ""
 var _orbit := -1
 var _best_skips := 0
 var _best_dist := 0.0
@@ -73,14 +77,9 @@ func _world() -> void:
 	envn.name = "WorldEnvironment"
 	var env := Environment.new()
 	var sky := Sky.new()
-	sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.52, 0.74, 0.94)
-	sky_mat.sky_horizon_color = Color(0.98, 0.88, 0.76)
-	sky_mat.ground_horizon_color = Color(0.98, 0.88, 0.76)
-	sky_mat.ground_bottom_color = Color(0.70, 0.82, 0.80)
-	sky_mat.sky_curve = 0.08
-	sky_mat.ground_curve = 0.10
-	sky_mat.sun_angle_max = 14.0
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://shaders/sky_day.gdshader")
+	sky_mat.set_shader_parameter("night_k", 0.0)
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -92,6 +91,10 @@ func _world() -> void:
 	add_child(envn)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-28, 48, 0)
+	# Photons travel along -Z. The disc sits on the opposite ray.
+	var toward_sun := sun.transform.basis.z.normalized()
+	sky_mat.set_shader_parameter("sun_dir", toward_sun)
+	print("SUN_DIR %.3f %.3f %.3f" % [toward_sun.x, toward_sun.y, toward_sun.z])
 	sun.light_energy = 1.25
 	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.shadow_enabled = true
@@ -125,7 +128,7 @@ func _world() -> void:
 	# The web build is what the phone runs. The lace path stays in the shader behind cheap=0.
 	water_mat.set_shader_parameter("cheap", 0.0)
 	water_mat.set_shader_parameter("skim", Vector4(0, 0, 0, 0))
-	water_mat.set_shader_parameter("horizon_color", Vector3(0.98, 0.88, 0.76))
+	water_mat.set_shader_parameter("horizon_color", Vector3(0.62, 0.80, 0.92))
 	_clear_trail()
 	water.position.y = 0.02
 	add_child(water)
@@ -228,6 +231,8 @@ func _process(delta: float) -> void:
 		water_mat.set_shader_parameter("game_time", t)
 		if nk != _nk:
 			water_mat.set_shader_parameter("night_k", nk)
+			if sky_mat != null:
+				sky_mat.set_shader_parameter("night_k", nk)
 		_push_ripples(t)
 		_push_trail(t)
 	var gmat := _ground_mat()
@@ -263,6 +268,9 @@ func _process(delta: float) -> void:
 				toward = 1.0
 			auto = Vector2(toward * 0.7, -0.7).limit_length(1.0)
 		player.stick = auto
+		# The harness recomputes this stick from the live camera. A latched
+		# basis from an earlier gesture would walk that stick the wrong way.
+		player.move_basis = player.cam_basis
 	else:
 		_audit_still = 0.0
 	if hud != null and hud.sound_tip != null and hud.sound_tip.visible and joy.value.length() > 0.2:
@@ -281,7 +289,9 @@ func _process(delta: float) -> void:
 			if flying:
 				player.boy.arm.look_point = _stone.global_position
 	_push_skim()
-	_prompts()
+	_prompts(delta)
+	_gallery()
+	_push_aim_guide()
 	if dbg != null:
 		dbg.note(delta, player.speed > 0.12)
 		if dbg.on and Engine.get_process_frames() % 8 == 0:
@@ -292,6 +302,7 @@ func _process(delta: float) -> void:
 			else:
 				fwd = fwd.normalized()
 			print("NAV %.2f %.2f %.3f %.3f stick %.2f %.2f" % [player.global_position.x, player.global_position.z, fwd.x, fwd.z, player.stick.x, player.stick.y])
+			print("CAM_PITCH deg=%.1f framing=%s" % [rad_to_deg(rig.pitch), rig.framing])
 		if dbg.on and _crouch and not _sitting and Engine.get_process_frames() % 20 == 0:
 			_print_crouch_gap()
 		if dbg.on and Engine.get_process_frames() % 15 == 0:
@@ -333,8 +344,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			rig.note_drag()
 			rig.yaw -= drag.relative.x * 0.006
 			var pitch_add := drag.relative.y * 0.004
-			var pitch_lo := deg_to_rad(5.0) if rig.framing == "throw" else deg_to_rad(30.0)
-			var pitch_hi := deg_to_rad(12.0) if rig.framing == "throw" else deg_to_rad(40.0)
+			var sea_eye := rig.framing == "throw" or rig.framing == "aim"
+			var pitch_lo := deg_to_rad(5.0) if sea_eye else deg_to_rad(30.0)
+			var pitch_hi := deg_to_rad(12.0) if sea_eye else deg_to_rad(40.0)
 			rig.pitch = clampf(rig.pitch + pitch_add, pitch_lo, pitch_hi)
 	elif event is InputEventKey and event.pressed:
 		var k := event as InputEventKey
@@ -374,7 +386,46 @@ func _audit_stick() -> Vector2:
 	return Vector2(world.dot(right), -world.dot(fwd)).limit_length(1.0)
 
 
-func _prompts() -> void:
+func _gallery() -> void:
+	if dbg == null or not dbg.on or player == null or player.boy == null or player.boy.arm == null:
+		return
+	if not Engine.has_singleton("JavaScriptBridge"):
+		return
+	var js: Object = Engine.get_singleton("JavaScriptBridge")
+	var cmd := str(js.call("eval", "(window.__pose==null?'':''+window.__pose)", true))
+	var eye := str(js.call("eval", "(window.__eye==null?'':''+window.__eye)", true))
+	if cmd == "":
+		if _gallery_cmd != "":
+			_gallery_cmd = ""
+			player.boy.arm.hold = false
+			player.boy.arm.playing = false
+			player.locked = false
+			if rig != null and rig.framing == "side":
+				rig.framing = ""
+		return
+	if cmd != _gallery_cmd:
+		_gallery_cmd = cmd
+		print("GALLERY %s eye=%s" % [cmd, eye])
+	player.locked = true
+	player.boy.arm.armed = false
+	player.boy.arm.crouch = cmd.begins_with("crouch")
+	player.boy.arm.playing = true
+	player.boy.arm.hold = true
+	var key := cmd
+	var mark := cmd.rfind("_")
+	if mark >= 0:
+		key = cmd.substr(mark + 1)
+	var phase_at := {"ready": 0.04, "windup": 0.30, "whip": 0.50, "release": 0.58, "follow": 0.86}
+	player.boy.arm.phase = float(phase_at.get(key, 0.04))
+	if rig == null:
+		return
+	if eye == "side":
+		rig.framing = "side"
+	elif rig.framing == "side" or rig.framing == "":
+		rig.framing = "aim"
+
+
+func _prompts(delta: float) -> void:
 	var p := player.global_position
 	var ends := IslandData.dock_ends()
 	var on_tee := absf(p.x) < 3.2 and p.z < ends.y + 4.2 and p.z > ends.y - 1.0
@@ -382,10 +433,27 @@ func _prompts() -> void:
 	# Stay on screen through the throw. v43 kept 打水漂 and 半蹲 up while the stone flew.
 	hud.throw_btn.visible = on_tee and not _sitting
 	hud.pose_btn.visible = on_tee and not _sitting
-	# The sliders stay for aiming. They leave while the arm or the stone is in play,
-	# then come back on the next prompt once both are done.
+	# Visible while he is standing or crouched on the tee, ready to throw.
+	# Hidden only for the windup and the flight. Walking keeps the 30–40° eye.
 	var flying := _stone != null and is_instance_valid(_stone)
-	hud.show_aim(on_tee and not _sitting and not _throwing and not flying)
+	var moving := player.stick.length() > 0.12 or player.speed > 0.22
+	_aiming = on_tee and not _sitting and not _throwing and not flying and not moving and not player.locked
+	hud.show_aim(_aiming)
+	if player.boy != null and player.boy.arm != null:
+		player.boy.arm.armed = _aiming
+		if _aiming:
+			player.boy.arm.crouch = _crouch
+	if on_tee and not _hud_laid_out and hud.has_method("log_layout"):
+		_hud_laid_out = true
+		hud.log_layout()
+	if rig != null:
+		if _aiming:
+			if rig.framing != "aim" and rig.framing != "throw":
+				rig.framing = "aim"
+			var want_yaw := deg_to_rad(hud.aim_yaw_deg())
+			player.face_yaw = lerp_angle(player.face_yaw, want_yaw, 1.0 - exp(-delta * 6.0))
+		elif rig.framing == "aim":
+			rig.framing = ""
 	hud.pose_btn.text = "站立" if _crouch else "半蹲"
 	var near := _nearest_seat()
 	var kind := ""
@@ -816,11 +884,12 @@ func _on_release(origin: Vector3, velocity: Vector3) -> void:
 
 var _ripples: Array[Vector4] = []
 var _wake: Array[Vector4] = []
+var _wdir: Array[Vector4] = []
 
 
-func add_ripple(at: Vector3) -> void:
+func add_ripple(at: Vector3, travel: Vector3 = Vector3.ZERO) -> void:
 	add_ripple_aged(at, 0.0)
-	_add_trail(at)
+	_add_trail(at, travel)
 
 
 func add_ripple_aged(at: Vector3, age: float) -> void:
@@ -836,7 +905,7 @@ func _push_ripples(now: float) -> void:
 		return
 	var i := 0
 	while i < _ripples.size():
-		if now - _ripples[i].z >= 1.7:
+		if now - _ripples[i].z >= 2.25:
 			_ripples.remove_at(i)
 		else:
 			i += 1
@@ -848,15 +917,25 @@ func _push_ripples(now: float) -> void:
 		water_mat.set_shader_parameter(slots[s], v)
 
 
-func _add_trail(at: Vector3) -> void:
+func _add_trail(at: Vector3, travel: Vector3 = Vector3.ZERO) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
+	var dir := Vector3(travel.x, 0.0, travel.z)
+	if dir.length_squared() < 0.04 and not _wake.is_empty():
+		var prev := _wake[_wake.size() - 1]
+		dir = Vector3(at.x - prev.x, 0.0, at.z - prev.y)
+	if dir.length_squared() < 0.04:
+		dir = Vector3(0, 0, -1)
+	dir = dir.normalized()
 	if not _wake.is_empty():
 		var last := _wake[_wake.size() - 1]
 		if Vector2(last.x - at.x, last.y - at.z).length() < 0.45:
 			return
 	_wake.append(Vector4(at.x, at.z, now, 1.0))
+	_wdir.append(Vector4(dir.x, dir.z, 1.0, 1.0))
 	while _wake.size() > 8:
 		_wake.pop_front()
+		if not _wdir.is_empty():
+			_wdir.pop_front()
 	_push_trail(now)
 
 
@@ -865,20 +944,55 @@ func _push_trail(now: float) -> void:
 		return
 	var i := 0
 	while i < _wake.size():
-		if now - _wake[i].z >= 4.2:
+		if now - _wake[i].z >= 2.55:
 			_wake.remove_at(i)
+			if i < _wdir.size():
+				_wdir.remove_at(i)
 		else:
 			i += 1
-	var packed := PackedVector4Array()
-	packed.resize(8)
 	for s in 8:
-		packed[s] = _wake[s] if s < _wake.size() else Vector4.ZERO
-	water_mat.set_shader_parameter("trail", packed)
+		var v := _wake[s] if s < _wake.size() else Vector4.ZERO
+		var d := _wdir[s] if s < _wdir.size() else Vector4.ZERO
+		water_mat.set_shader_parameter("trail%d" % s, v)
+		water_mat.set_shader_parameter("td%d" % s, d)
 
 
 func _clear_trail() -> void:
 	_wake.clear()
+	_wdir.clear()
 	_push_trail(0.0)
+	_push_guide(PackedVector4Array())
+
+
+func _push_aim_guide() -> void:
+	if water_mat == null:
+		return
+	var pts := PackedVector4Array()
+	if _aiming and player != null and hud != null:
+		var yaw := player.face_yaw
+		var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+		var right := Vector3(-fwd.z, 0.0, fwd.x)
+		var origin := player.global_position + Vector3(0.0, 0.46, 0.0) + fwd * 0.36 + right * 0.16
+		var elev := deg_to_rad(hud.aim_elev_deg())
+		var scale := lerpf(0.62, 1.0, clampf(hud.aim_power(), 0.0, 1.0))
+		var base_s := 10.4 if _crouch else 11.2
+		var base_l := 0.35 if _crouch else 0.45
+		var planar := Vector2(base_s, base_l).rotated(elev) * scale
+		var vel := fwd * planar.x + Vector3.UP * planar.y
+		pts = SkipStone.preview(origin, vel)
+	var on := 1 if _aiming and pts.size() > 0 else 0
+	if on != _guide_was:
+		_guide_was = on
+		print("AIM_GUIDE on=%d n=%d" % [on, pts.size() if on == 1 else 0])
+	_push_guide(pts)
+
+
+func _push_guide(pts: PackedVector4Array) -> void:
+	if water_mat == null:
+		return
+	for s in 6:
+		var v := pts[s] if s < pts.size() else Vector4.ZERO
+		water_mat.set_shader_parameter("guide%d" % s, v)
 
 
 func _spawn_stone(origin: Vector3, velocity: Vector3) -> void:
@@ -1122,12 +1236,9 @@ func _apply_night() -> void:
 	sun.light_energy = 0.22 if night else 1.25
 	sun.light_color = Color(0.62, 0.74, 1.0) if night else Color(1.0, 0.96, 0.88)
 	if sky_mat != null:
-		sky_mat.sky_top_color = Color(0.02, 0.05, 0.12) if night else Color(0.52, 0.74, 0.94)
-		sky_mat.sky_horizon_color = Color(0.10, 0.16, 0.28) if night else Color(0.98, 0.88, 0.76)
-		sky_mat.ground_horizon_color = Color(0.10, 0.16, 0.28) if night else Color(0.98, 0.88, 0.76)
-		sky_mat.ground_bottom_color = Color(0.04, 0.06, 0.10) if night else Color(0.70, 0.82, 0.80)
+		sky_mat.set_shader_parameter("night_k", 1.0 if night else 0.0)
 	if water_mat != null:
-		var haze := Vector3(0.10, 0.16, 0.28) if night else Vector3(0.98, 0.88, 0.76)
+		var haze := Vector3(0.10, 0.16, 0.28) if night else Vector3(0.62, 0.80, 0.92)
 		water_mat.set_shader_parameter("horizon_color", haze)
 	var envn := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if envn != null and envn.environment != null:

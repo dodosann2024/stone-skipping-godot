@@ -28,7 +28,8 @@ func _ready() -> void:
 	_font = _with_cjk(load("res://assets/ui.otf") as Font)
 	panel = Panel.new()
 	# Under the title and the one-line sound hint. The right-hand buttons stay clear.
-	panel.position = Vector2(8, 128)
+	# Below the aim sliders (y 78–186) so the two panels do not stack.
+	panel.position = Vector2(8, 198)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.05, 0.08, 0.1, 0.78)
@@ -48,7 +49,7 @@ func _ready() -> void:
 	panel.add_child(label)
 	copy_btn = Button.new()
 	copy_btn.text = "复制数据"
-	copy_btn.position = Vector2(12, 230)
+	copy_btn.position = Vector2(12, 300)
 	copy_btn.custom_minimum_size = Vector2(96, 36)
 	copy_btn.visible = on
 	if _font != null:
@@ -79,7 +80,7 @@ func note(delta: float, walking: bool) -> void:
 	var peak := 0.0
 	for sample in all_ms:
 		peak = maxf(peak, sample)
-	label.text = "v53\n帧 %.1f ms  最高 %.0f\nwalk p95 %.1f ms  n=%d\n图元 %d  绘制 %d+%d" % [ms, peak, p95, walk_ms.size(), vis_pr, vis_dc, sh_dc]
+	label.text = "v54\n帧 %.1f ms  最高 %.0f\nwalk p95 %.1f ms  n=%d\n图元 %d  绘制 %d+%d" % [ms, peak, p95, walk_ms.size(), vis_pr, vis_dc, sh_dc]
 	var text_size := label.get_minimum_size()
 	panel.size = text_size + Vector2(16, 14)
 	_peak_phys = maxf(_peak_phys, phys)

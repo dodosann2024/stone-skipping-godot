@@ -74,9 +74,12 @@ func _process(delta: float) -> void:
 		want = 4.6
 		yaw = lerp_angle(yaw, player.face_yaw + PI, 1.0 - exp(-delta * 5.0))
 	elif framing == "side":
-		want = 5.2
-		yaw = lerp_angle(yaw, player.face_yaw + PI * 0.5, 1.0 - exp(-delta * 5.0))
-	elif framing == "throw":
+		# Close three-quarter, level enough to read the stance. The throw
+		# blend must not keep looking out to sea or the boy leaves the frame.
+		want = 3.5
+		yaw = lerp_angle(yaw, player.face_yaw + PI * 0.5, 1.0 - exp(-delta * 8.0))
+		_throw_w = 0.0
+	elif _sea_eye():
 		# Slight three-quarter from the open side of the tee. The lantern sits
 		# on +X, so the eye stays on -X and does not look through it.
 		want = 5.05
@@ -98,7 +101,7 @@ func _process(delta: float) -> void:
 	elif ahead:
 		_still = 0.0
 		yaw = lerp_angle(yaw, _ahead_yaw(), 1.0 - exp(-delta * 3.6))
-	elif follow and not looking and player.speed > 0.25:
+	elif follow and not looking and player.speed > 0.25 and player.stick.length() < 0.12:
 		_still = 0.0
 		var err := absf(angle_difference(yaw, player.face_yaw))
 		var rate := lerpf(2.4, 7.0, clampf(err / 1.1, 0.0, 1.0))
@@ -113,17 +116,22 @@ func _process(delta: float) -> void:
 			yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * rate))
 	# While a finger is orbiting, the drag owns the pitch. Easing back to 35
 	# in the same frame eats the drag.
+	var sea_eye := _sea_eye()
 	if not looking:
 		var pitch_goal := deg_to_rad(40.0) if hold_pitch else Constants.CAM_PITCH
-		if framing == "throw":
+		if framing == "side":
+			pitch_goal = deg_to_rad(18.0)
+		elif sea_eye:
 			# Behind the boy, nearly level. Walking stays inside 30–40°.
 			pitch_goal = deg_to_rad(8.0)
 		pitch = lerpf(pitch, pitch_goal, 1.0 - exp(-delta * 2.8))
-	if framing == "throw":
+	if framing == "side":
+		pitch = clampf(pitch, deg_to_rad(12.0), deg_to_rad(24.0))
+	elif sea_eye:
 		pitch = clampf(pitch, deg_to_rad(5.0), deg_to_rad(12.0))
 	else:
 		pitch = clampf(pitch, deg_to_rad(30.0), deg_to_rad(40.0))
-	var fov_goal := 56.0 if framing == "throw" else 48.0
+	var fov_goal := 56.0 if sea_eye else 48.0
 	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 5.0))
 	var chest := _chest()
 	var arm := _arm_dir()
@@ -166,7 +174,7 @@ func _process(delta: float) -> void:
 		pos.y = 1.22
 	# Ease into the throw frame and hold it until the caller clears framing,
 	# which stays up through the skips. Then ease back to the follow pose.
-	var throw_goal := 1.0 if framing == "throw" else 0.0
+	var throw_goal := 1.0 if _sea_eye() else 0.0
 	var blend := 5.2 if throw_goal > 0.5 else 1.55
 	_throw_w = lerpf(_throw_w, throw_goal, 1.0 - exp(-delta * blend))
 	if _throw_w > 0.001:
@@ -190,6 +198,13 @@ func _process(delta: float) -> void:
 	global_position = pos
 	look_at(look, Vector3.UP)
 	player.cam_basis = global_transform.basis
+	# Hold the stick's world direction for the whole gesture.
+	if player.stick.length() < 0.12 or player.move_basis.x.length_squared() < 0.5:
+		player.move_basis = global_transform.basis
+
+
+func _sea_eye() -> bool:
+	return framing == "throw" or framing == "aim"
 
 
 func _throw_frame(chest: Vector3) -> Array:
@@ -199,8 +214,9 @@ func _throw_frame(chest: Vector3) -> Array:
 	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
 	# A short step to his right, still behind him, so the skip lane is not hidden by his back.
 	var right := Vector3(-fwd.z, 0.0, fwd.x)
-	var pos := chest - fwd * 4.5 + right * 0.72 + Vector3(0.0, 1.02, 0.0)
-	var look := chest + fwd * 11.0 + Vector3(0.0, -1.35, 0.0)
+	# Look a little to his left so his body sits right of the aim panel.
+	var pos := chest - fwd * 4.55 + right * 0.38 + Vector3(0.0, 0.98, 0.0)
+	var look := chest + fwd * 11.2 - right * 1.45 + Vector3(0.0, -1.42, 0.0)
 	look = _clamp_view_pitch(pos, look)
 	return [pos, look]
 
@@ -209,8 +225,8 @@ func _clamp_view_pitch(pos: Vector3, look: Vector3) -> Vector3:
 	var flat := Vector3(look.x - pos.x, 0.0, look.z - pos.z)
 	var span := maxf(flat.length(), 0.01)
 	var vp := atan2(pos.y - look.y, span)
-	var lo := deg_to_rad(5.0) if framing == "throw" else deg_to_rad(31.0)
-	var hi := deg_to_rad(12.0) if framing == "throw" else deg_to_rad(39.0)
+	var lo := deg_to_rad(5.0) if _sea_eye() else deg_to_rad(31.0)
+	var hi := deg_to_rad(12.0) if _sea_eye() else deg_to_rad(39.0)
 	if vp < lo:
 		look.y -= (tan(lo) - tan(vp)) * span
 	elif vp > hi:

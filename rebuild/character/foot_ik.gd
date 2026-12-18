@@ -28,6 +28,8 @@ var _drop_v := 0.0
 var _ready := false
 var paused := false
 var both_down := false
+## World-space xz added to each ankle while a stance is active. Zero in a walk.
+var plant_nudge: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _flat_basis: Array[Basis] = []
 
 
@@ -122,10 +124,14 @@ func _plant(skel: Skeleton3D, side: int, ankle: Vector3) -> void:
 	fwd.y = 0.0
 	fwd = Vector3(0, 0, -1) if fwd.length_squared() < 1e-6 else fwd.normalized()
 	var xz := Vector2(ankle.x, ankle.z)
-	var body_xz := Vector2(skel.global_position.x, skel.global_position.z)
-	if _locked[side] and body_xz.distance_to(_lock[side]) > 0.22:
+	var nudged := plant_nudge[side].length_squared() > 0.0004
+	if nudged:
+		xz = Vector2(ankle.x + plant_nudge[side].x, ankle.z + plant_nudge[side].z)
 		_locked[side] = false
-	if _locked[side]:
+	var body_xz := Vector2(skel.global_position.x, skel.global_position.z)
+	if not nudged and _locked[side] and body_xz.distance_to(_lock[side]) > 0.22:
+		_locked[side] = false
+	if not nudged and _locked[side]:
 		xz = _lock[side]
 	var heel := xz - Vector2(fwd.x, fwd.z) * 0.05
 	var toe := xz + Vector2(fwd.x, fwd.z) * 0.06

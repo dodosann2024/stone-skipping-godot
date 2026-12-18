@@ -48,9 +48,32 @@ uniform vec4 ripple5 = vec4(0.0);
 // xy = stone on the water, zw = horizontal velocity. Zero when it is in the air.
 uniform vec4 skim = vec4(0.0);
 // Bounce points, oldest first. xy = world xz, z = birth time, w > 0.5 when live.
-uniform vec4 trail[8];
+// Individual uniforms: the compatibility renderer drops updates to a vec4 array.
+uniform vec4 trail0 = vec4(0.0);
+uniform vec4 trail1 = vec4(0.0);
+uniform vec4 trail2 = vec4(0.0);
+uniform vec4 trail3 = vec4(0.0);
+uniform vec4 trail4 = vec4(0.0);
+uniform vec4 trail5 = vec4(0.0);
+uniform vec4 trail6 = vec4(0.0);
+uniform vec4 trail7 = vec4(0.0);
+uniform vec4 td0 = vec4(0.0);
+uniform vec4 td1 = vec4(0.0);
+uniform vec4 td2 = vec4(0.0);
+uniform vec4 td3 = vec4(0.0);
+uniform vec4 td4 = vec4(0.0);
+uniform vec4 td5 = vec4(0.0);
+uniform vec4 td6 = vec4(0.0);
+uniform vec4 td7 = vec4(0.0);
+// Aim preview. xy = world xz, z > 0.8 is a landing ring, w > 0.5 live.
+uniform vec4 guide0 = vec4(0.0);
+uniform vec4 guide1 = vec4(0.0);
+uniform vec4 guide2 = vec4(0.0);
+uniform vec4 guide3 = vec4(0.0);
+uniform vec4 guide4 = vec4(0.0);
+uniform vec4 guide5 = vec4(0.0);
 // Matched to the daytime sky horizon. Night swaps it from script.
-uniform vec3 horizon_color = vec3(0.98, 0.88, 0.76);
+uniform vec3 horizon_color = vec3(0.62, 0.80, 0.92);
 
 void vertex() {
 	vec3 v = VERTEX;
@@ -67,69 +90,100 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
 		return col;
 	}
 	float age = t - r.z;
-	if (age < 0.0 || age > 1.55) {
+	if (age < 0.0 || age > 2.2) {
 		return col;
 	}
 	float dist = length(p - r.xy);
-	// Opens to about 1.6 m, then fades. A crest, not a filled disc.
-	float rad = 0.16 + age * 0.92;
-	float rad2 = max(rad * 0.58, 0.08);
-	float band = abs(dist - rad);
-	float band2 = abs(dist - rad2);
-	float fade = pow(1.0 - smoothstep(0.28, 1.45, age), 1.15);
-	float crest = exp(-band * band / 0.0036) * fade;
-	float crest2 = exp(-band2 * band2 / 0.0055) * fade * 0.55;
-	float shoulder = exp(-band * band / 0.018) * fade * 0.22;
-	vec3 tint = vec3(0.72, 0.94, 0.93);
-	col = mix(col, tint, clamp(shoulder + crest2 * 0.5, 0.0, 0.38));
-	col = mix(col, vec3(0.93, 0.99, 0.98), clamp(crest * 0.62, 0.0, 0.48));
-	return col;
+	// Three thin crests. The inside of the ring stays the blue water.
+	float rad = 0.12 + age * 1.08;
+	float fade = pow(1.0 - smoothstep(0.22, 2.05, age), 1.05);
+	float c0 = exp(-pow((dist - rad) / 0.11, 2.0)) * fade;
+	float c1 = exp(-pow((dist - rad * 0.64) / 0.09, 2.0)) * fade * 0.75;
+	float c2 = exp(-pow((dist - max(rad * 0.34, 0.08)) / 0.08, 2.0)) * fade * 0.48;
+	float crest = max(c0, max(c1, c2));
+	return mix(col, vec3(0.94, 0.99, 0.98), clamp(crest * 0.82, 0.0, 0.66));
 }
 
-vec3 _streak(vec2 p, vec2 a, vec2 b, float age, vec3 col) {
+vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col) {
 	vec2 ab = b - a;
 	float len2 = dot(ab, ab);
-	if (len2 < 0.04) {
+	if (len2 < 0.09) {
 		return col;
 	}
 	float along = clamp(dot(p - a, ab) / len2, 0.0, 1.0);
-	vec2 closest = a + ab * along;
-	float side = length(p - closest);
-	float width = mix(0.16, 0.07, along);
-	float band = exp(-side * side / (width * width));
-	float soft = exp(-side * side / (width * width * 4.0)) * 0.45;
-	float fade = 1.0 - smoothstep(1.4, 3.8, age);
-	float ends = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.9, 1.0, along));
-	ends = max(ends, 0.4);
-	vec3 foam = vec3(0.94, 0.98, 0.97);
-	return mix(col, foam, clamp((band * 0.55 + soft) * fade * ends, 0.0, 0.58));
+	float side = length(p - (a + ab * along));
+	float width = mix(1.05, 0.62, along);
+	float core = exp(-pow(side / (width * 0.40), 2.0));
+	float soft = exp(-pow(side / width, 2.0)) * 0.62;
+	// Lingering skim. Soft at 0.3 s, gone by 2.5 s.
+	float fade = pow(1.0 - smoothstep(0.30, 2.5, age), 1.15);
+	float ends = smoothstep(0.0, 0.04, along) * (1.0 - smoothstep(0.90, 1.0, along));
+	ends = max(ends, 0.7);
+	float k = clamp((core * 0.95 + soft) * fade * ends, 0.0, 0.92);
+	return mix(col, vec3(0.97, 0.99, 0.98), k);
+}
+
+vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col) {
+	if (a.w < 0.5) {
+		return col;
+	}
+	vec2 dir = d.xy;
+	if (dot(dir, dir) < 0.04) {
+		dir = vec2(0.0, -1.0);
+	}
+	dir = normalize(dir);
+	// A tail back toward the thrower, so one bounce already reads as a wake.
+	return _foam_seg(p, a.xy - dir * 3.6, a.xy + dir * 0.4, t - a.z, col);
 }
 
 vec3 _join(vec2 p, float t, vec3 col, vec4 a, vec4 b) {
 	if (a.w < 0.5 || b.w < 0.5) {
 		return col;
 	}
-	return _streak(p, a.xy, b.xy, t - a.z, col);
+	return _foam_seg(p, a.xy, b.xy, t - a.z, col);
 }
 
 
 vec3 skim_wake(vec2 p, float t, vec3 col) {
 	// Constant indices. The compatibility renderer rejects a loop index on a uniform array.
-	col = _join(p, t, col, trail[0], trail[1]);
-	col = _join(p, t, col, trail[1], trail[2]);
-	col = _join(p, t, col, trail[2], trail[3]);
-	col = _join(p, t, col, trail[3], trail[4]);
-	col = _join(p, t, col, trail[4], trail[5]);
-	col = _join(p, t, col, trail[5], trail[6]);
-	col = _join(p, t, col, trail[6], trail[7]);
-	// A short head on the stone itself. The segments above join the bounces.
+	col = _point_wake(p, trail0, td0, t, col);
+	col = _point_wake(p, trail1, td1, t, col);
+	col = _point_wake(p, trail2, td2, t, col);
+	col = _point_wake(p, trail3, td3, t, col);
+	col = _point_wake(p, trail4, td4, t, col);
+	col = _point_wake(p, trail5, td5, t, col);
+	col = _point_wake(p, trail6, td6, t, col);
+	col = _point_wake(p, trail7, td7, t, col);
+	col = _join(p, t, col, trail0, trail1);
+	col = _join(p, t, col, trail1, trail2);
+	col = _join(p, t, col, trail2, trail3);
+	col = _join(p, t, col, trail3, trail4);
+	col = _join(p, t, col, trail4, trail5);
+	col = _join(p, t, col, trail5, trail6);
+	col = _join(p, t, col, trail6, trail7);
+	// A short head on the stone itself, between the bounces.
 	vec2 vel = skim.zw;
 	float spd = length(vel);
 	if (spd > 1.2) {
 		vec2 dir = vel / spd;
-		col = _streak(p, skim.xy - dir * 1.35, skim.xy, 0.15, col);
+		col = _foam_seg(p, skim.xy - dir * 2.4, skim.xy + dir * 0.15, 0.12, col);
 	}
 	return col;
+}
+
+vec3 guide_dot(vec4 g, vec2 p, vec3 col) {
+	if (g.w < 0.5) {
+		return col;
+	}
+	float dist = length(p - g.xy);
+	float contact = step(0.8, g.z);
+	float rad = mix(0.16, 0.34, contact);
+	float ring = exp(-pow((dist - rad) / 0.05, 2.0));
+	float bead = exp(-pow(dist / (rad * 0.62), 2.0));
+	// Landings are open rings. The path is a row of small beads, not a disc.
+	float a = mix(bead * 0.85, ring * 0.95, contact);
+	vec3 tint = mix(vec3(0.78, 0.94, 0.97), vec3(0.96, 0.99, 1.0), contact);
+	return mix(col, tint, clamp(a, 0.0, 0.72));
 }
 
 void fragment() {
@@ -223,6 +277,12 @@ void fragment() {
 	col = ripple_at(ripple4, p, t, col);
 	col = ripple_at(ripple5, p, t, col);
 	col = skim_wake(p, t, col);
+	col = guide_dot(guide0, p, col);
+	col = guide_dot(guide1, p, col);
+	col = guide_dot(guide2, p, col);
+	col = guide_dot(guide3, p, col);
+	col = guide_dot(guide4, p, col);
+	col = guide_dot(guide5, p, col);
 
 	// Near and mid water stay deep turquoise through the skip lane.
 	// Haze is 0 until 90 m, then meets the sky only between 90 m and 220 m.
