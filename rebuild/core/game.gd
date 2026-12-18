@@ -32,6 +32,8 @@ var _crouch := false
 var _throwing := false
 var rest_kind := ""
 var _rest_item: Fadable
+var _gmat: ShaderMaterial
+var _nk := -1.0
 
 
 func _ready() -> void:
@@ -41,9 +43,11 @@ func _ready() -> void:
 	_ui()
 	_audio()
 	var q := _query()
-	if q.contains("debug=1"):
+	if q.contains("debug=1") or q.contains("route=1"):
 		dbg.on = true
 		dbg.visible = true
+	if q.contains("route=1"):
+		player.route = true
 	if q.contains("occ=0"):
 		fader.enabled = false
 	if q.contains("shot=") or OS.get_environment("R42_ROUTE") == "1" or OS.get_environment("R42_SHOT") == "1" or DisplayServer.get_name() == "headless":
@@ -81,11 +85,15 @@ func _world() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_blur = 0.8
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 42.0
-	sun.directional_shadow_fade_start = 0.85
+	# The boy is the only caster. A short map puts the texels on his feet
+	# and the planks, instead of a 42 m frustum that softens the contact.
+	sun.directional_shadow_max_distance = 18.0
+	sun.directional_shadow_split_1 = 0.22
+	sun.directional_shadow_fade_start = 0.82
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_bias = 0.06
-	sun.shadow_normal_bias = 1.2
+	sun.directional_shadow_pancake_size = 2.0
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 0.85
 	add_child(sun)
 	ground = Ground.new()
 	add_child(ground)
@@ -205,12 +213,15 @@ func _process(delta: float) -> void:
 	var nk := 1.0 if night else 0.0
 	if water_mat != null:
 		water_mat.set_shader_parameter("game_time", t)
-		water_mat.set_shader_parameter("night_k", nk)
+		if nk != _nk:
+			water_mat.set_shader_parameter("night_k", nk)
 		_push_ripples(t)
 	var gmat := _ground_mat()
 	if gmat != null:
 		gmat.set_shader_parameter("game_time", t)
-		gmat.set_shader_parameter("night_k", nk)
+		if nk != _nk:
+			gmat.set_shader_parameter("night_k", nk)
+	_nk = nk
 	if not live:
 		return
 	player.stick = joy.value
@@ -228,11 +239,20 @@ func _process(delta: float) -> void:
 		if _audit_still > 0.45 and player.global_position.z > IslandData.dock_ends().x + 2.0:
 			var side := 1.0 if int(_audit_still / 0.55) % 2 == 0 else -1.0
 			auto = Vector2(side, -0.35).limit_length(1.0)
+		elif _audit_still > 0.55:
+			# Nosed into a post on the pier. Step back toward the centerline.
+			var toward := -signf(player.global_position.x)
+			if absf(player.global_position.x) < 0.15:
+				toward = 1.0
+			auto = Vector2(toward * 0.7, -0.7).limit_length(1.0)
 		player.stick = auto
 	else:
 		_audit_still = 0.0
 	if hud != null and hud.sound_tip != null and hud.sound_tip.visible and joy.value.length() > 0.2:
 		hud.sound_tip.visible = false
+	if player.boy != null:
+		var busy := _sitting or _throwing or player.locked
+		player.boy.note_action(busy, _crouch and not busy, player.speed)
 	_prompts()
 	if dbg != null:
 		dbg.note(delta, player.speed > 0.12)
@@ -520,16 +540,16 @@ func _plant_on_seat(weight: float) -> void:
 	var hip: Vector3 = (skel.global_transform * skel.get_bone_global_pose(hi)).origin
 	# Slats are about 0.44 m above the bench origin, just in from the front edge.
 	var seat: Vector3 = _rest_item.global_transform * Vector3(0.0, 0.46, 0.06)
-	var delta := (seat - hip) * weight
-	if delta.length() > 0.28:
-		delta = delta.normalized() * 0.28
-	player.global_position += delta
+	var step := (seat - hip) * weight
+	# A few centimetres a frame. The hips arrive on the slats instead of popping.
+	if step.length() > 0.045:
+		step = step.normalized() * 0.045
+	player.global_position += step
 	player.anchor = player.global_position
 	player.use_anchor = true
 	# Face the open side of the bench so the camera there sees his face, not the hat.
 	player.face_yaw = 0.0
 	player.rotation.y = 0.0
-	var hip2: Vector3 = hip + delta
 	var cur := ""
 	if player.boy.anim != null:
 		cur = str(player.boy.anim.current_animation)
@@ -595,8 +615,13 @@ func _scan_prop_fade(node: Node, bad: Array[String]) -> void:
 		return
 	if node is MeshInstance3D:
 		var mat := (node as MeshInstance3D).material_override as StandardMaterial3D
-		if mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and mat.albedo_color.a < 0.99:
-			bad.append("%s alpha-blend" % node.name)
+		if mat != null:
+			var mode := mat.transparency
+			var a := mat.albedo_color.a
+			if mode == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH or mode == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+				bad.append("%s hollow" % node.name)
+			elif a < Constants.OCCLUSION_MIN - 0.02:
+				bad.append("%s vanished %.2f" % [node.name, a])
 	for c in node.get_children():
 		_scan_prop_fade(c, bad)
 
@@ -834,11 +859,14 @@ func _save() -> void:
 
 
 func _ground_mat() -> ShaderMaterial:
+	if _gmat != null:
+		return _gmat
 	if ground == null:
 		return null
 	for c in ground.get_children():
 		if c is MeshInstance3D:
-			return (c as MeshInstance3D).material_override as ShaderMaterial
+			_gmat = (c as MeshInstance3D).material_override as ShaderMaterial
+			return _gmat
 	return null
 
 

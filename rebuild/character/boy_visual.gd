@@ -5,12 +5,14 @@ extends Node3D
 const _SideArm = preload("res://character/side_arm.gd")
 const _RestPose = preload("res://character/rest_pose.gd")
 const _ClipAuthor = preload("res://character/clip_author.gd")
+const _Posture = preload("res://character/posture.gd")
 
 var anim: AnimationPlayer
 var skel: Skeleton3D
 var ik: FootIK
 var arm
 var rest
+var posture
 var model: Node3D
 var clip_idle := "idle"
 var clip_walk := "walk"
@@ -43,7 +45,12 @@ func _ready() -> void:
 		arm = _SideArm.new()
 		arm.name = "SideArm"
 		skel.add_child(arm)
+		posture = _Posture.new()
+		posture.name = "Posture"
+		skel.add_child(posture)
+		# Side arm, then upper-body life, then the feet. A seated clip is last.
 		skel.move_child(arm, 0)
+		skel.move_child(posture, 1)
 		rest = _RestPose.new()
 		rest.name = "RestPose"
 		skel.add_child(rest)
@@ -75,7 +82,8 @@ func _pebble(skel: Skeleton3D) -> void:
 func _process(_delta: float) -> void:
 	if pebble == null or arm == null:
 		return
-	pebble.visible = arm.playing and arm.phase < 0.52
+	# Stays in the hand until the fingers have opened and the stone leaves.
+	pebble.visible = arm.playing and arm.phase < 0.58
 	pebble.scale = Vector3.ONE * (2.4 if pebble.visible else 1.0)
 	if not pebble.visible:
 		return
@@ -97,6 +105,18 @@ func bind_ground(ground: Ground) -> void:
 
 func hold_speed() -> void:
 	pass
+
+
+func note_action(busy: bool, crouch_on: bool, gait_speed: float) -> void:
+	if posture != null:
+		var throwing: bool = arm != null and arm.playing
+		var lying: bool = rest != null and str(rest.mode) != ""
+		posture.blocked = busy or throwing or lying
+		posture.crouch_want = crouch_on and not posture.blocked
+		posture.gait = clampf(gait_speed / Constants.WALK_SPEED, 0.0, 1.6)
+	if ik == null or busy or (arm != null and arm.playing):
+		return
+	ik.both_down = crouch_on and gait_speed < 0.08
 
 
 func set_speed(speed: float) -> void:

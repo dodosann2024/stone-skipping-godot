@@ -17,11 +17,13 @@ const DEADZONE := 0.08
 const RUN_ON := 0.90
 const RUN_OFF := 0.82
 const STICK_RADIUS := 70.0
-const ACCEL_S := 0.38
-const FIRST_STEP_S := 0.18
-const BRAKE_S := 0.16
-const TURN_RATE := 8.0
-const STOP_S := 0.24
+## First step is short. The run still takes weight to arrive. The brake is
+## the stop, so the stick itself does not add a second slide.
+const ACCEL_S := 0.30
+const FIRST_STEP_S := 0.12
+const BRAKE_S := 0.10
+const TURN_RATE := 9.0
+const STOP_S := 0.16
 ## Outsole sits this far under the lowest skinned sole vertex (v41 ruler).
 const SANDAL_BELOW := 0.032
 const CAM_PITCH := 0.610865  # 35 degrees, inside the 30–40 decision

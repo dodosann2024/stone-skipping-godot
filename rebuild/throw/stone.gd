@@ -14,6 +14,12 @@ var _crumbs: Array[MeshInstance3D] = []
 var _next_crumb := 0.0
 var _amb: Ambience
 var _view: MeshInstance3D
+var _drop_mesh: SphereMesh
+var _crumb_mesh: SphereMesh
+var _drop_mat: StandardMaterial3D
+var _col_mesh: CylinderMesh
+var _disc_small: CylinderMesh
+var _disc_foam: CylinderMesh
 const WATER_Y := 0.04
 
 
@@ -27,6 +33,7 @@ func launch(from: Vector3, velocity_in: Vector3, amb: Ambience = null) -> void:
 	_view.material_override = BoyVisual.pebble_mat(false)
 	_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_view)
+	_ensure_fx()
 
 
 func _process(delta: float) -> void:
@@ -92,13 +99,9 @@ func _crumb(delta: float) -> void:
 	_next_crumb -= delta
 	if not _sinking and _alive < 2.0 and _next_crumb <= 0.0:
 		_next_crumb = 0.02
+		_ensure_fx()
 		var bit := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.012
-		mesh.height = 0.024
-		mesh.radial_segments = 6
-		mesh.rings = 3
-		bit.mesh = mesh
+		bit.mesh = _crumb_mesh
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -132,22 +135,17 @@ func _skip_fx(at: Vector3, plunk: bool) -> void:
 	var host := get_parent()
 	if host != null and host.has_method("add_ripple"):
 		host.add_ripple(at)
+		# A second ring follows the first so the splash reads as a wave, not a single tick.
+		host.add_ripple_aged(at, -0.16)
 		if plunk:
 			host.add_ripple(at + Vector3(0.05, 0, 0.04))
+	_ensure_fx()
 	var n := 12
 	var parent := host if host != null else self
 	for i in n:
 		var drop := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.02
-		mesh.height = 0.04
-		mesh.radial_segments = 6
-		mesh.rings = 3
-		drop.mesh = mesh
-		var dmat := StandardMaterial3D.new()
-		dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		dmat.albedo_color = Color(1, 1, 1)
-		drop.material_override = dmat
+		drop.mesh = _drop_mesh
+		drop.material_override = _drop_mat
 		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var ang := TAU * float(i) / float(n)
 		var ring := 0.16 if i < 8 else 0.08
@@ -165,13 +163,9 @@ func _skip_fx(at: Vector3, plunk: bool) -> void:
 
 
 func _column(parent: Node, at: Vector3) -> void:
+	_ensure_fx()
 	var col := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.015
-	mesh.bottom_radius = 0.07
-	mesh.height = 0.72
-	mesh.radial_segments = 7
-	col.mesh = mesh
+	col.mesh = _col_mesh
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -185,14 +179,43 @@ func _column(parent: Node, at: Vector3) -> void:
 	_splashes.append(col)
 
 
+func _ensure_fx() -> void:
+	if _drop_mesh != null:
+		return
+	_drop_mesh = SphereMesh.new()
+	_drop_mesh.radius = 0.02
+	_drop_mesh.height = 0.04
+	_drop_mesh.radial_segments = 6
+	_drop_mesh.rings = 3
+	_crumb_mesh = SphereMesh.new()
+	_crumb_mesh.radius = 0.012
+	_crumb_mesh.height = 0.024
+	_crumb_mesh.radial_segments = 6
+	_crumb_mesh.rings = 3
+	_drop_mat = StandardMaterial3D.new()
+	_drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_drop_mat.albedo_color = Color(1, 1, 1)
+	_col_mesh = CylinderMesh.new()
+	_col_mesh.top_radius = 0.015
+	_col_mesh.bottom_radius = 0.07
+	_col_mesh.height = 0.72
+	_col_mesh.radial_segments = 7
+	_disc_small = CylinderMesh.new()
+	_disc_small.top_radius = 0.08
+	_disc_small.bottom_radius = 0.08
+	_disc_small.height = 0.008
+	_disc_small.radial_segments = 12
+	_disc_foam = CylinderMesh.new()
+	_disc_foam.top_radius = 0.26
+	_disc_foam.bottom_radius = 0.26
+	_disc_foam.height = 0.01
+	_disc_foam.radial_segments = 12
+
+
 func _pin_disc(parent: Node, at: Vector3, radius: float, height: float, col: Color, life: float) -> void:
+	_ensure_fx()
 	var disc := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = 14
-	disc.mesh = mesh
+	disc.mesh = _disc_small if radius < 0.15 else _disc_foam
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

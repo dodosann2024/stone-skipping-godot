@@ -1,0 +1,26 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL
+Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.
+--res://shaders/sea.gdshader--
+  147 | 	col = ripple_at(ripple3, p, t, col);
+  148 | 
+E 149-> 	# Opaque past the shoreline so a terrain tile cannot show through as a hard rectangle.
+  150 | 	float alpha = mix(0.8, 0.98, smoothstep(0.0, 1.4, max(d, 0.0)));
+  151 | 	alpha = clamp(alpha + foam * 0.15, 0.0, 1.0);
+SHADER ERROR: Tokenizer: Unknown character #35: '#'
+   at: (null) (res://shaders/sea.gdshader:149)
+ERROR: Shader compilation failed.
+   at: set_code (drivers/gles3/storage/material_storage.cpp:3119)
+BOY_CLIPS idle=idle walk=walk run=run n=19
+CLIP_AUTHOR bench_lie lounger_lie throw_stand throw_crouch
+MARK bench 3.20 2.20
+MARK tee 0.15 -27.48
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+PROFILE frame_ms=135.89 proc_ms=243.23 phys_ms=0.71 vis_dc=49 vis_prim=66808 sh_dc=0 sh_prim=4999
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+NAV -0.00 -27.99 0.000 1.000 stick 0.00 -0.57
+NAV -0.00 -27.56 0.000 1.000 stick 0.00 0.00
+PROFILE frame_ms=8.83 proc_ms=296.31 phys_ms=0.39 vis_dc=53 vis_prim=67832 sh_dc=0 sh_prim=4999
+NAV -0.00 -27.12 -0.000 1.000 stick 0.00 -1.00
+NAV -0.00 -24.99 -0.000 1.000 stick 0.00 -0.02

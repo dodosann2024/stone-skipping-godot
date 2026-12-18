@@ -104,7 +104,10 @@ void fragment() {
 	g += WK1 * 2.3 * 0.04 * cos(dot(WK1, p) * 2.3 + t * 1.7);
 	if (cheap < 0.5) {
 		g += WK2 * 3.7 * 0.022 * cos(dot(WK2, p) * 3.7 + t * 2.3);
-		g += WK3 * 5.9 * 0.012 * cos(dot(WK3, p) * 5.9 + t * 2.9);
+		// Finest ripple is sub-pixel on the far sea. The water around the boy keeps it.
+		if (length((wpos - CAMERA_POSITION_WORLD).xz) < 26.0) {
+			g += WK3 * 5.9 * 0.012 * cos(dot(WK3, p) * 5.9 + t * 2.9);
+		}
 	}
 	g *= mix(0.55, 1.0, smoothstep(0.0, 4.0, d));
 	vec3 nw = normalize(vec3(-g.x, 1.0, -g.y));
@@ -132,7 +135,10 @@ void fragment() {
 		float spent = smoothstep(0.0, 0.06, cyc) * (1.0 - smoothstep(0.06, 0.55, cyc));
 		float drift = lace(p * 3.1 + vec2(t * 0.05, t * 0.03), mix(0.3, 0.9, 1.0 - spent));
 		drift *= (1.0 - smoothstep(0.1, 1.4, d)) * smoothstep(-0.3, 0.15, d) * (0.15 + 0.35 * spent);
-		float open_lace = lace(p * 0.55 + vec2(t * 0.02, -t * 0.015), 0.7) * past * 0.2;
+		float open_lace = 0.0;
+		if (length((wpos - CAMERA_POSITION_WORLD).xz) < 22.0) {
+			open_lace = lace(p * 0.55 + vec2(t * 0.02, -t * 0.015), 0.7) * past * 0.2;
+		}
 		foam = clamp(max(max(band, drift), open_lace), 0.0, 1.0);
 	}
 	vec3 foam_col = mix(vec3(0.97, 0.99, 1.0), vec3(0.28, 0.34, 0.44), night_k);
@@ -146,7 +152,7 @@ void fragment() {
 	col = ripple_at(ripple2, p, t, col);
 	col = ripple_at(ripple3, p, t, col);
 
-	# Opaque past the shoreline so a terrain tile cannot show through as a hard rectangle.
+	// Opaque past the shoreline so a terrain tile cannot show through as a hard rectangle.
 	float alpha = mix(0.8, 0.98, smoothstep(0.0, 1.4, max(d, 0.0)));
 	alpha = clamp(alpha + foam * 0.15, 0.0, 1.0);
 	ALBEDO = col;

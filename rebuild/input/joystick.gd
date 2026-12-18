@@ -21,7 +21,8 @@ func _process(delta: float) -> void:
 		_origin = origin
 		_dirty = true
 	if _finger < 0 and _releasing:
-		var k := 1.0 - exp(-delta / 0.07)
+		# The stick returns at once. The body's brake is the weight, not a second ease.
+		var k := 1.0 - exp(-delta / 0.045)
 		value = value.lerp(Vector2.ZERO, k)
 		_dirty = true
 		if value.length() < 0.02:
@@ -63,6 +64,11 @@ func _apply(pos: Vector2) -> void:
 	if d.length() > Constants.STICK_RADIUS:
 		d = d.normalized() * Constants.STICK_RADIUS
 	value = d / Constants.STICK_RADIUS
+	var mag := value.length()
+	# Inside the well the walk is finer. The rim is still a full run.
+	if mag > 0.0001 and mag < 0.999:
+		var curved := pow(mag, 1.18)
+		value = value * (curved / mag)
 	_dirty = true
 
 

@@ -97,16 +97,17 @@ func _process_modification_with_delta(delta: float) -> void:
 		var hb := skel.get_bone_pose(_bi[2])
 		hb.basis = hb.basis * Basis(Vector3.RIGHT, -snap * 1.35)
 		skel.set_bone_pose(_bi[2], hb)
-	if s < 0.52:
+	# Fingers open first. The stone leaves a moment later, still inside the wrist snap.
+	if s < 0.46:
 		_curl_fingers(skel, 1.0)
 	else:
-		_curl_fingers(skel, clampf(1.0 - (s - 0.52) / 0.12, 0.0, 1.0))
+		_curl_fingers(skel, clampf(1.0 - (s - 0.46) / 0.14, 0.0, 1.0))
 	var lsh := _world(skel, _bi[3])
 	var aim := lsh - fwd * 0.2 - right * 0.15 + Vector3.DOWN * 0.05
 	if s > 0.45:
 		aim = lsh + fwd * 0.15 + Vector3.DOWN * 0.28
 	_solve(skel, _bi[3], _bi[4], _bi[5], aim, -right + Vector3.DOWN * 0.4)
-	if not hold and not _fired and phase >= 0.52:
+	if not hold and not _fired and phase >= 0.58:
 		_fired = true
 		var origin := _world(skel, _bi[2])
 		var grip := skel.get_node_or_null("PebbleGrip")

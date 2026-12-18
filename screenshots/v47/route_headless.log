@@ -1,0 +1,24 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+BOY_CLIPS idle=idle walk=walk run=run n=19
+CLIP_AUTHOR bench_lie lounger_lie throw_stand throw_crouch
+ROUTE_POS f=300 m=9.3 y=0.78 spd=1.96 w=0.00/1.00 gap=10.3/0.0 scored=213
+ROUTE_POS f=600 m=19.0 y=1.39 spd=1.88 w=0.00/1.00 gap=10.3/-0.0 scored=513
+ROUTE_POS f=900 m=28.8 y=3.60 spd=2.26 w=0.00/1.00 gap=10.3/-0.0 scored=813
+ROUTE_POS f=1200 m=38.0 y=4.19 spd=2.30 w=0.01/1.00 gap=10.3/-0.0 scored=1113
+ROUTE_POS f=1500 m=49.0 y=1.55 spd=2.30 w=0.00/1.00 gap=10.3/0.0 scored=1413
+ROUTE_POS f=1800 m=52.6 y=1.58 spd=2.29 w=0.00/1.00 gap=10.3/0.0 scored=1713
+ROUTE_POS f=2100 m=60.3 y=2.87 spd=2.30 w=0.00/1.00 gap=10.3/-0.0 scored=2013
+ROUTE_POS f=2400 m=70.2 y=1.51 spd=2.29 w=0.00/1.00 gap=10.3/0.0 scored=2313
+ROUTE_POS f=2700 m=71.6 y=1.58 spd=2.29 w=0.00/1.00 gap=10.3/-0.0 scored=2613
+ROUTE_POS f=3000 m=82.3 y=2.45 spd=2.29 w=0.00/1.00 gap=10.3/0.0 scored=2913
+ROUTE_POS f=3300 m=89.7 y=1.38 spd=2.30 w=0.00/1.00 gap=10.3/0.0 scored=3213
+ROUTE_POS f=3600 m=93.7 y=2.01 spd=2.30 w=0.00/1.00 gap=10.3/-0.0 scored=3513
+ROUTE_POS f=3900 m=104.7 y=1.71 spd=2.30 w=0.00/1.00 gap=10.3/0.0 scored=3813
+ROUTE_POS f=4200 m=109.1 y=1.50 spd=2.23 w=0.00/1.00 gap=10.3/0.0 scored=4113
+ROUTE_HIST -1:1298 0:2955 
+ROUTE_DONE m=110.0 stance=4253 in_1cm=100.0 skate_max_cm=0.21 walk_skate_cm=0.00 shin_min=1.00
+WARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

@@ -111,16 +111,27 @@ func _move(inp: Vector2, delta: float) -> void:
 			wish = wish.normalized()
 			var target_yaw := atan2(-wish.x, -wish.z)
 			var err := absf(angle_difference(face_yaw, target_yaw))
-			face_yaw = lerp_angle(face_yaw, target_yaw, 1.0 - exp(-delta * Constants.TURN_RATE))
+			var rate := Constants.TURN_RATE
+			# A fast yaw while already running walks him off the pier. The extra
+			# turn is only from a near stop, so a run stays on the line he is on.
+			if speed < 0.45 and err > 0.6:
+				rate = lerpf(Constants.TURN_RATE, 14.0, clampf((err - 0.6) / 1.2, 0.0, 1.0))
+			face_yaw = lerp_angle(face_yaw, target_yaw, 1.0 - exp(-delta * rate))
 			# Full speed while still facing the old way is a slide.
-			target *= lerpf(0.28, 1.0, clampf(1.0 - err / PI, 0.0, 1.0))
+			var face := clampf(1.0 - err / PI, 0.0, 1.0)
+			var align := lerpf(0.18, 1.0, face)
+			if speed < 0.42 and err > 0.75:
+				align *= 0.45
+			target *= align
 	else:
 		running = false
 	var smooth := Constants.STOP_S
 	if target > speed + 0.04:
 		smooth = Constants.FIRST_STEP_S if speed < 0.45 else Constants.ACCEL_S
-	speed = lerpf(speed, target, 1.0 - exp(-delta / smooth))
-	if target < 0.02 and speed < 0.035:
+	elif target + 0.02 < speed:
+		smooth = Constants.BRAKE_S
+	speed = lerpf(speed, target, 1.0 - exp(-delta / maxf(smooth, 0.04)))
+	if target < 0.02 and speed < 0.03:
 		speed = 0.0
 	var dir := Vector3(-sin(face_yaw), 0, -cos(face_yaw))
 	velocity.x = dir.x * speed
