@@ -38,10 +38,11 @@ func _ready() -> void:
 	_pin_top_left(title, 16, 12, 200, 32)
 	record = _label("最高纪录：弹跳 0 次 · 最远 0.0 米", Vector2(16, 40), 14)
 	_pin_top_left(record, 16, 40, 280, 22)
-	hint = _label("左下摇杆走路，推到底就跑 · 拖屏幕转视角\n打水漂要去码头尽头", Vector2(16, 760), 15)
+	hint = _label("左下摇杆走路，推到底就跑 · 拖屏幕转视角\n打水漂要去码头尽头", Vector2(16, 760), 13)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Above the joystick (center 90px up, capture to 196px up) and left of the frame button.
-	_anchor(hint, Control.PRESET_BOTTOM_WIDE, 16, -248, -150, -196)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.clip_text = true
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_right = VBoxContainer.new()
 	_right.name = "RightRail"
 	_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,9 +82,11 @@ func _ready() -> void:
 	frame_btn.pressed.connect(_on_btn.bind("帧时间"))
 	banner = _label("", Vector2(16, 274), 18)
 	_pin_top_left(banner, 16, 196, 210, 28)
-	sound_tip = _label("若无声，请关闭侧面静音开关", Vector2(16, 92), 13)
+	sound_tip = _label("若无声，请关闭侧面静音开关", Vector2(16, 92), 12)
 	sound_tip.visible = false
-	_anchor(sound_tip, Control.PRESET_BOTTOM_WIDE, 16, -286, -150, -258)
+	sound_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sound_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sound_tip.clip_text = true
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_aim_panel()
 	resized.connect(_fit_chrome)
@@ -292,14 +295,23 @@ func _fit_chrome() -> void:
 		frame_btn.layout_mode = 0
 		frame_btn.position = Vector2(vp.x - 136.0, vp.y - 52.0)
 		frame_btn.size = Vector2(124.0, 36.0)
-	if hint != null:
-		hint.layout_mode = 0
-		hint.position = Vector2(16.0, vp.y - 248.0)
-		hint.size = Vector2(maxf(80.0, vp.x - 166.0), 52.0)
+	# Gap between the joystick (circle ends near x=124) and 帧时间 (x = vp.x - 136).
+	# Tall enough for the full lines. They fade once he walks, so the deck stays clear.
+	var hint_left := 138.0
+	var hint_right := 144.0
+	var hint_w := maxf(96.0, vp.x - hint_left - hint_right)
 	if sound_tip != null:
 		sound_tip.layout_mode = 0
-		sound_tip.position = Vector2(16.0, vp.y - 286.0)
-		sound_tip.size = Vector2(maxf(80.0, vp.x - 166.0), 28.0)
+		sound_tip.add_theme_font_size_override("font_size", 11)
+		sound_tip.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		sound_tip.position = Vector2(hint_left, vp.y - 132.0)
+		sound_tip.size = Vector2(hint_w, 36.0)
+	if hint != null:
+		hint.layout_mode = 0
+		hint.add_theme_font_size_override("font_size", 11)
+		hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		hint.position = Vector2(hint_left, vp.y - 94.0)
+		hint.size = Vector2(hint_w, 78.0)
 	if up_btn != null and up_btn.get_parent() == self:
 		up_btn.layout_mode = 0
 		up_btn.position = Vector2(16.0, vp.y - 60.0)

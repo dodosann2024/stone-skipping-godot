@@ -101,19 +101,22 @@ func _process(delta: float) -> void:
 	elif ahead:
 		_still = 0.0
 		yaw = lerp_angle(yaw, _ahead_yaw(), 1.0 - exp(-delta * 3.6))
-	elif follow and not looking and player.speed > 0.25 and player.stick.length() < 0.12:
-		_still = 0.0
-		var err := absf(angle_difference(yaw, player.face_yaw))
-		var rate := lerpf(2.4, 7.0, clampf(err / 1.1, 0.0, 1.0))
-		yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * rate))
-	elif follow and not looking and framing == "" and not ahead:
-		# After the feet stop, ease back behind him. A held orbit still owns the yaw.
-		_still += delta
-		if _still > 0.50:
-			var settle := clampf((_still - 0.50) / 0.55, 0.0, 1.0)
-			var ease := settle * settle * (3.0 - 2.0 * settle)
-			var rate := lerpf(0.35, 1.7, ease)
+	elif follow and not looking and not _sea_eye():
+		# Walking, and the coast after the finger lifts, stay behind him.
+		# The sea frame is not allowed to keep owning the yaw once he moves.
+		var moving := player.speed > 0.18 or player.stick.length() > 0.12
+		if moving:
+			_still = 0.0
+			var err := absf(angle_difference(yaw, player.face_yaw))
+			var rate := lerpf(6.0, 10.0, clampf(err / 1.1, 0.0, 1.0))
 			yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * rate))
+		elif framing == "" and not ahead:
+			_still += delta
+			if _still > 0.28:
+				var settle := clampf((_still - 0.28) / 0.40, 0.0, 1.0)
+				var ease := settle * settle * (3.0 - 2.0 * settle)
+				var rate := lerpf(1.1, 2.6, ease)
+				yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * rate))
 	# While a finger is orbiting, the drag owns the pitch. Easing back to 35
 	# in the same frame eats the drag.
 	var sea_eye := _sea_eye()
@@ -175,7 +178,8 @@ func _process(delta: float) -> void:
 	# Ease into the throw frame and hold it until the caller clears framing,
 	# which stays up through the skips. Then ease back to the follow pose.
 	var throw_goal := 1.0 if _sea_eye() else 0.0
-	var blend := 5.2 if throw_goal > 0.5 else 1.55
+	var leaving := throw_goal < 0.5 and (player.stick.length() > 0.12 or player.speed > 0.25)
+	var blend := 8.0 if leaving else (5.2 if throw_goal > 0.5 else 2.4)
 	_throw_w = lerpf(_throw_w, throw_goal, 1.0 - exp(-delta * blend))
 	if _throw_w > 0.001:
 		var hero: Array = _throw_frame(_chest())

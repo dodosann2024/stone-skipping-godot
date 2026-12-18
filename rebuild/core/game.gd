@@ -19,6 +19,10 @@ var sun: DirectionalLight3D
 var water_mat: ShaderMaterial
 var sky_mat: ShaderMaterial
 var _aiming := false
+## Set once the stick has actually walked him. Until then the tee is the ready pose.
+var _walked := false
+## How long he has been still. A gap between walk pulses is not a ready stance.
+var _aim_still := 0.0
 var _guide_was := -1
 var _hud_laid_out := false
 var _gallery_cmd := ""
@@ -273,8 +277,12 @@ func _process(delta: float) -> void:
 		player.move_basis = player.cam_basis
 	else:
 		_audit_still = 0.0
-	if hud != null and hud.sound_tip != null and hud.sound_tip.visible and joy.value.length() > 0.2:
-		hud.sound_tip.visible = false
+	if hud != null and joy != null and joy.value.length() > 0.2:
+		# The hint lines sit on the planks until he actually moves. Then the deck stays clear.
+		if hud.sound_tip != null:
+			hud.sound_tip.visible = false
+		if hud.hint != null:
+			hud.hint.visible = false
 	if player.boy != null:
 		var busy := _sitting or _throwing or player.locked
 		player.boy.note_action(busy, _crouch and not busy, player.speed)
@@ -294,7 +302,7 @@ func _process(delta: float) -> void:
 	_push_aim_guide()
 	if dbg != null:
 		dbg.note(delta, player.speed > 0.12)
-		if dbg.on and Engine.get_process_frames() % 8 == 0:
+		if dbg.on and Engine.get_process_frames() % 2 == 0:
 			var fwd := -player.cam_basis.z
 			fwd.y = 0.0
 			if fwd.length_squared() < 1e-8:
@@ -437,7 +445,21 @@ func _prompts(delta: float) -> void:
 	# Hidden only for the windup and the flight. Walking keeps the 30–40° eye.
 	var flying := _stone != null and is_instance_valid(_stone)
 	var moving := player.stick.length() > 0.12 or player.speed > 0.22
-	_aiming = on_tee and not _sitting and not _throwing and not flying and not moving and not player.locked
+	if moving:
+		_aim_still = 0.0
+	else:
+		_aim_still += delta
+	if player.route or player.stick.length() > 0.18:
+		_walked = true
+	var aim_yaw := deg_to_rad(hud.aim_yaw_deg())
+	var facing_sea := absf(angle_difference(player.face_yaw, aim_yaw)) < deg_to_rad(28.0)
+	# The throw mark, not the whole tee. Turning past it still faces the water
+	# for a moment, and that used to snap the eye seaward between stick pulses.
+	var mark := Vector2(0.15, ends.y + 2.4)
+	var near_mark := Vector2(p.x, p.z).distance_to(mark) < 1.75
+	var settled := _aim_still > 0.40
+	var ready := (not _walked) or _crouch or (facing_sea and near_mark and settled)
+	_aiming = on_tee and not _sitting and not _throwing and not flying and not moving and not player.locked and ready
 	hud.show_aim(_aiming)
 	if player.boy != null and player.boy.arm != null:
 		player.boy.arm.armed = _aiming
@@ -450,8 +472,10 @@ func _prompts(delta: float) -> void:
 		if _aiming:
 			if rig.framing != "aim" and rig.framing != "throw":
 				rig.framing = "aim"
-			var want_yaw := deg_to_rad(hud.aim_yaw_deg())
-			player.face_yaw = lerp_angle(player.face_yaw, want_yaw, 1.0 - exp(-delta * 6.0))
+			player.face_yaw = lerp_angle(player.face_yaw, aim_yaw, 1.0 - exp(-delta * 6.0))
+		elif player.stick.length() > 0.12 and not _throwing and (rig.framing == "aim" or rig.framing == "throw"):
+			# A walk, including back up the pier while a stone is still out, owns the eye.
+			rig.framing = ""
 		elif rig.framing == "aim":
 			rig.framing = ""
 	hud.pose_btn.text = "站立" if _crouch else "半蹲"
@@ -905,7 +929,7 @@ func _push_ripples(now: float) -> void:
 		return
 	var i := 0
 	while i < _ripples.size():
-		if now - _ripples[i].z >= 2.25:
+		if now - _ripples[i].z >= 3.7:
 			_ripples.remove_at(i)
 		else:
 			i += 1
@@ -944,7 +968,7 @@ func _push_trail(now: float) -> void:
 		return
 	var i := 0
 	while i < _wake.size():
-		if now - _wake[i].z >= 2.55:
+		if now - _wake[i].z >= 4.4:
 			_wake.remove_at(i)
 			if i < _wdir.size():
 				_wdir.remove_at(i)

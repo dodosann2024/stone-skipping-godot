@@ -90,18 +90,17 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
 		return col;
 	}
 	float age = t - r.z;
-	if (age < 0.0 || age > 2.2) {
+	if (age < 0.0 || age > 3.6) {
 		return col;
 	}
 	float dist = length(p - r.xy);
-	// Three thin crests. The inside of the ring stays the blue water.
-	float rad = 0.12 + age * 1.08;
-	float fade = pow(1.0 - smoothstep(0.22, 2.05, age), 1.05);
-	float c0 = exp(-pow((dist - rad) / 0.11, 2.0)) * fade;
-	float c1 = exp(-pow((dist - rad * 0.64) / 0.09, 2.0)) * fade * 0.75;
-	float c2 = exp(-pow((dist - max(rad * 0.34, 0.08)) / 0.08, 2.0)) * fade * 0.48;
-	float crest = max(c0, max(c1, c2));
-	return mix(col, vec3(0.94, 0.99, 0.98), clamp(crest * 0.82, 0.0, 0.66));
+	// One bright crest and a soft inner ring. The hole stays deep blue so each bounce counts.
+	float rad = 0.28 + age * 1.45;
+	float fade = pow(1.0 - smoothstep(0.18, 3.3, age), 1.05);
+	float c0 = exp(-pow((dist - rad) / 0.20, 2.0)) * fade;
+	float c1 = exp(-pow((dist - rad * 0.55) / 0.14, 2.0)) * fade * 0.55;
+	float crest = max(c0, c1);
+	return mix(col, vec3(0.93, 0.98, 1.0), clamp(crest * 0.92, 0.0, 0.78));
 }
 
 vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col) {
@@ -112,11 +111,11 @@ vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col) {
 	}
 	float along = clamp(dot(p - a, ab) / len2, 0.0, 1.0);
 	float side = length(p - (a + ab * along));
-	float width = mix(1.05, 0.62, along);
-	float core = exp(-pow(side / (width * 0.40), 2.0));
-	float soft = exp(-pow(side / width, 2.0)) * 0.62;
-	// Lingering skim. Soft at 0.3 s, gone by 2.5 s.
-	float fade = pow(1.0 - smoothstep(0.30, 2.5, age), 1.15);
+	float width = mix(0.52, 0.28, along);
+	float core = exp(-pow(side / (width * 0.42), 2.0));
+	float soft = exp(-pow(side / width, 2.0)) * 0.7;
+	// Lingering skim. Still readable past the later bounces, gone by about 4 s.
+	float fade = pow(1.0 - smoothstep(0.20, 4.2, age), 1.05);
 	float ends = smoothstep(0.0, 0.04, along) * (1.0 - smoothstep(0.90, 1.0, along));
 	ends = max(ends, 0.7);
 	float k = clamp((core * 0.95 + soft) * fade * ends, 0.0, 0.92);
@@ -132,8 +131,15 @@ vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col) {
 		dir = vec2(0.0, -1.0);
 	}
 	dir = normalize(dir);
-	// A tail back toward the thrower, so one bounce already reads as a wake.
-	return _foam_seg(p, a.xy - dir * 3.6, a.xy + dir * 0.4, t - a.z, col);
+	// A short tail, not a sheet that joins the next bounce. The ring is what you count.
+	col = _foam_seg(p, a.xy - dir * 2.2, a.xy + dir * 0.35, t - a.z, col);
+	float age = t - a.z;
+	float fade = pow(1.0 - smoothstep(0.15, 4.2, age), 1.05);
+	float rad = 0.42 + age * 1.15;
+	float knot = exp(-pow(length(p - a.xy) / 0.26, 2.0)) * fade;
+	float ring = exp(-pow((length(p - a.xy) - rad) / 0.14, 2.0)) * fade;
+	float mark = clamp(max(knot * 0.95, ring * 0.92), 0.0, 0.94);
+	return mix(col, vec3(0.96, 0.99, 1.0), mark);
 }
 
 vec3 _join(vec2 p, float t, vec3 col, vec4 a, vec4 b) {
@@ -265,10 +271,15 @@ void fragment() {
 	vec3 foam_col = mix(vec3(0.97, 0.99, 1.0), vec3(0.28, 0.34, 0.44), night_k);
 	col = mix(col, foam_col, foam * mix(0.92, 0.4, night_k));
 
-	float glint = pow(max(dot(nw, normalize(vec3(0.35, 0.58, -0.73))), 0.0), 36.0);
-	col += vec3(1.0, 0.97, 0.88) * glint * 0.07 * (1.0 - night_k) * (1.0 - foam * 0.65);
-	float spark = pow(max(dot(nw, normalize(vec3(-0.52, 0.74, 0.22))), 0.0), 64.0);
-	col += vec3(1.0, 0.99, 0.94) * spark * 0.045 * (1.0 - night_k);
+	// The 8° eye used to catch a white sheet just past the first splash.
+	// Keep the glint under the old caps, and quiet it in that near lane.
+	float lane = length(wpos.xz - vec2(0.0, -38.0));
+	float near_skip = 1.0 - smoothstep(5.0, 16.0, lane);
+	float glint = pow(max(dot(nw, normalize(vec3(0.35, 0.58, -0.73))), 0.0), 96.0);
+	float glint_k = 0.020 * (1.0 - near_skip * 0.92);
+	col += vec3(1.0, 0.97, 0.88) * glint * glint_k * (1.0 - night_k) * (1.0 - foam * 0.85);
+	float spark = pow(max(dot(nw, normalize(vec3(-0.52, 0.74, 0.22))), 0.0), 140.0);
+	col += vec3(1.0, 0.99, 0.94) * spark * 0.012 * (1.0 - night_k) * (1.0 - near_skip * 0.9);
 	// After the lighting, so the ring stays a bright edge instead of a tint.
 	col = ripple_at(ripple0, p, t, col);
 	col = ripple_at(ripple1, p, t, col);
