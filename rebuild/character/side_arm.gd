@@ -156,14 +156,16 @@ func _process_modification_with_delta(delta: float) -> void:
 		_curl_fingers(skel, 0.38)
 	else:
 		_curl_fingers(skel, clampf(1.0 - (s - 0.46) / 0.14, 0.0, 1.0))
-	# Balance arm. A hand in front of the shoulder folds into the chin, and a
-	# full-reach target drops the elbow onto the hip. Bent elbow out to his
-	# left, hand at the ribs, so the behind view is an open shoulder.
+	# Balance arm. The hand stays out to his left so the behind view does not
+	# fold into the chin. The elbow pole lifts the forearm from the hip toward
+	# lower-chest height. The spine coil is unchanged.
 	var lsh := _world(skel, _bi[3])
-	var aim := lsh - right * 0.20 + fwd * 0.05 - Vector3.UP * 0.06
+	# Shoulder height still read as the waist in the side 3/4. A little above
+	# the shoulder, still out to his left, sits the forearm at the lower chest.
+	var aim := lsh - right * 0.26 + fwd * 0.02 + Vector3.UP * 0.10
 	if s > 0.55:
-		aim = lsh - right * 0.18 + fwd * 0.03 - Vector3.UP * 0.05
-	var lpole := -right * 1.15 + Vector3.UP * 0.22
+		aim = lsh - right * 0.24 + fwd * 0.00 + Vector3.UP * 0.06
+	var lpole := -right * 0.46 + Vector3.UP * 1.15
 	_solve(skel, _bi[3], _bi[4], _bi[5], aim, lpole)
 	# Eyes stay on the water ahead, including through the coil.
 	var gaze := skel.global_position + fwd * 8.0 + Vector3(0, 0.35, 0)

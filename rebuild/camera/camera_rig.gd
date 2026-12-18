@@ -27,6 +27,7 @@ var _near_sphere: SphereShape3D
 var _near_query: PhysicsShapeQueryParameters3D
 var _throw_noted := false
 var _throw_w := 0.0
+var release_kick := 0.0
 var _still := 0.0
 var _ray: PhysicsRayQueryParameters3D
 var _point: PhysicsPointQueryParameters3D
@@ -188,6 +189,14 @@ func _process(delta: float) -> void:
 		pos = pos.lerp(tpos, _throw_w)
 		look = look.lerp(tlook, _throw_w)
 		look = _clamp_view_pitch(pos, look)
+		if release_kick > 0.001:
+			# A short follow-through along the throw, then back. Pitch stays clamped.
+			release_kick = maxf(0.0, release_kick - delta * 3.6)
+			var kick_fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
+			var k := release_kick * release_kick
+			pos += kick_fwd * (0.10 * k)
+			look += kick_fwd * (0.14 * k)
+			look = _clamp_view_pitch(pos, look)
 		if framing == "throw" and not _throw_noted and _throw_w > 0.92:
 			var flat := Vector3(look.x - pos.x, 0.0, look.z - pos.z)
 			var view_pitch := atan2(pos.y - look.y, maxf(flat.length(), 0.01))
@@ -205,6 +214,10 @@ func _process(delta: float) -> void:
 	# Hold the stick's world direction for the whole gesture.
 	if player.stick.length() < 0.12 or player.move_basis.x.length_squared() < 0.5:
 		player.move_basis = global_transform.basis
+
+
+func note_release() -> void:
+	release_kick = 1.0
 
 
 func _sea_eye() -> bool:

@@ -18,6 +18,7 @@ var sound_tip: Label
 var aim_box: Control
 var aim_panel: Panel
 var frame_btn: Button
+var hint_pill: Panel
 var yaw_slider: HSlider
 var elev_slider: HSlider
 var power_slider: HSlider
@@ -28,6 +29,7 @@ var _font: Font
 var _right: VBoxContainer
 var _aim_rect_noted := false
 var _hud_logged := Vector2.ZERO
+var _hint_sig := ""
 
 
 func _ready() -> void:
@@ -38,10 +40,27 @@ func _ready() -> void:
 	_pin_top_left(title, 16, 12, 200, 32)
 	record = _label("最高纪录：弹跳 0 次 · 最远 0.0 米", Vector2(16, 40), 14)
 	_pin_top_left(record, 16, 40, 280, 22)
-	hint = _label("左下摇杆走路，推到底就跑 · 拖屏幕转视角\n打水漂要去码头尽头", Vector2(16, 760), 13)
+	hint_pill = Panel.new()
+	hint_pill.name = "HintPill"
+	hint_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_pill.visible = false
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(0.04, 0.09, 0.14, 0.66)
+	pill.border_color = Color(0.78, 0.90, 0.96, 0.28)
+	pill.set_border_width_all(1)
+	pill.set_corner_radius_all(16)
+	pill.shadow_color = Color(0, 0, 0, 0.16)
+	pill.shadow_size = 8
+	pill.shadow_offset = Vector2(0, 2)
+	hint_pill.add_theme_stylebox_override("panel", pill)
+	add_child(hint_pill)
+	# Short enough to sit on one line each, above the stick. The full mute
+	# sentence stays intact. Nothing is clipped mid-character.
+	hint = _label("摇杆走路，推到底就跑\n去码头尽头打水漂", Vector2(16, 760), 13)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.clip_text = true
+	hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hint.clip_text = false
+	hint.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_right = VBoxContainer.new()
 	_right.name = "RightRail"
@@ -85,8 +104,12 @@ func _ready() -> void:
 	sound_tip = _label("若无声，请关闭侧面静音开关", Vector2(16, 92), 12)
 	sound_tip.visible = false
 	sound_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sound_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sound_tip.clip_text = true
+	sound_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	sound_tip.clip_text = false
+	sound_tip.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	sound_tip.add_theme_color_override("font_color", Color(0.82, 0.91, 0.96))
+	_reparent_hint(sound_tip)
+	_reparent_hint(hint)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_aim_panel()
 	resized.connect(_fit_chrome)
@@ -277,7 +300,34 @@ func _anchor(node: Control, preset: Control.LayoutPreset, left: float, top: floa
 
 func log_layout() -> void:
 	_hud_logged = Vector2.ZERO
+	_hint_sig = ""
 	_fit_chrome()
+
+
+func refresh_chrome() -> void:
+	_hint_sig = ""
+	_fit_chrome()
+
+
+func dismiss_hints() -> void:
+	if hint != null:
+		hint.visible = false
+	if sound_tip != null:
+		sound_tip.visible = false
+	if hint_pill != null:
+		hint_pill.visible = false
+
+
+func _reparent_hint(lab: Label) -> void:
+	if lab == null or hint_pill == null:
+		return
+	if lab.get_parent() == hint_pill:
+		return
+	var parent := lab.get_parent()
+	if parent != null:
+		parent.remove_child(lab)
+	hint_pill.add_child(lab)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _fit_chrome() -> void:
@@ -295,28 +345,96 @@ func _fit_chrome() -> void:
 		frame_btn.layout_mode = 0
 		frame_btn.position = Vector2(vp.x - 136.0, vp.y - 52.0)
 		frame_btn.size = Vector2(124.0, 36.0)
-	# Gap between the joystick (circle ends near x=124) and 帧时间 (x = vp.x - 136).
-	# Tall enough for the full lines. They fade once he walks, so the deck stays clear.
-	var hint_left := 138.0
-	var hint_right := 144.0
-	var hint_w := maxf(96.0, vp.x - hint_left - hint_right)
-	if sound_tip != null:
-		sound_tip.layout_mode = 0
-		sound_tip.add_theme_font_size_override("font_size", 11)
-		sound_tip.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		sound_tip.position = Vector2(hint_left, vp.y - 132.0)
-		sound_tip.size = Vector2(hint_w, 36.0)
-	if hint != null:
-		hint.layout_mode = 0
-		hint.add_theme_font_size_override("font_size", 11)
-		hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		hint.position = Vector2(hint_left, vp.y - 94.0)
-		hint.size = Vector2(hint_w, 78.0)
+	_place_hint_pill(vp)
 	if up_btn != null and up_btn.get_parent() == self:
 		up_btn.layout_mode = 0
 		up_btn.position = Vector2(16.0, vp.y - 60.0)
 		up_btn.size = Vector2(124.0, 44.0)
 	_log_hud()
+
+
+func _place_hint_pill(vp: Vector2) -> void:
+	# A short pill centered above the joystick and 帧时间. The old slot was the
+	# narrow gap between them, which wrapped one line into four and cut the
+	# mute sentence off mid-character.
+	if hint_pill == null:
+		return
+	var show_sound := sound_tip != null and sound_tip.visible
+	var show_hint := hint != null and hint.visible
+	if not show_sound and not show_hint:
+		hint_pill.visible = false
+		return
+	hint_pill.visible = true
+	var max_inner := maxf(96.0, vp.x - 52.0)
+	var font_size := 13
+	var sound_size := 12
+	var widest := 48.0
+	if _font != null:
+		while font_size >= 11:
+			widest = 48.0
+			sound_size = mini(12, font_size)
+			if show_sound:
+				widest = maxf(widest, _line_width(sound_tip.text, sound_size))
+			if show_hint:
+				for part in hint.text.split("\n"):
+					if part != "":
+						widest = maxf(widest, _line_width(part, font_size))
+			if widest <= max_inner:
+				break
+			font_size -= 1
+	var inner := minf(widest, max_inner)
+	var clip := 0
+	if widest > inner + 1.0:
+		clip = 1
+	var line_h := float(font_size) + 5.0
+	var sound_h := float(sound_size) + 4.0
+	var hint_lines := 0
+	if show_hint:
+		for part in hint.text.split("\n"):
+			if part != "":
+				hint_lines += 1
+	var gap := 3.0 if show_sound and show_hint else 0.0
+	var block := (sound_h if show_sound else 0.0) + line_h * float(maxi(hint_lines, 0)) + gap
+	var pad_x := 14.0
+	var pad_y := 8.0
+	var pill_w := inner + pad_x * 2.0
+	var pill_h := block + pad_y * 2.0
+	var stick_top := vp.y - 90.0 - 70.0
+	var y := stick_top - 8.0 - pill_h
+	y = clampf(y, 8.0, maxf(8.0, vp.y - pill_h - 8.0))
+	hint_pill.layout_mode = 0
+	hint_pill.position = Vector2(maxf(8.0, (vp.x - pill_w) * 0.5), y)
+	hint_pill.size = Vector2(pill_w, pill_h)
+	var cursor := pad_y
+	if show_sound:
+		_seat_hint_line(sound_tip, pad_x, cursor, inner, sound_h, sound_size)
+		cursor += sound_h + gap
+	if show_hint:
+		_seat_hint_line(hint, pad_x, cursor, inner, maxf(pill_h - pad_y - cursor, line_h), font_size)
+	var sig := "%d|%d|%d|%d|%d" % [int(vp.x), int(vp.y), font_size, int(show_sound), clip]
+	if sig != _hint_sig:
+		_hint_sig = sig
+		print("HINT_FIT vp=%.0f %.0f font=%d pill=%.0f %.0f at=%.0f %.0f need=%.0f inner=%.0f clip=%d" % [
+			vp.x, vp.y, font_size, pill_w, pill_h, hint_pill.position.x, hint_pill.position.y, widest, inner, clip,
+		])
+
+
+func _line_width(text: String, font_size: int) -> float:
+	if _font == null:
+		return float(text.length()) * float(font_size)
+	return _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+
+
+func _seat_hint_line(lab: Label, x: float, y: float, w: float, h: float, font_size: int) -> void:
+	lab.layout_mode = 0
+	lab.position = Vector2(x, y)
+	lab.size = Vector2(w, h)
+	lab.clip_text = false
+	lab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lab.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", font_size)
 
 
 func _log_hud() -> void:

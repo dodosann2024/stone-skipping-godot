@@ -27,6 +27,7 @@ var _guide_was := -1
 var _hud_laid_out := false
 var _gallery_cmd := ""
 var _orbit := -1
+var _hint_guard := 0.0
 var _best_skips := 0
 var _best_dist := 0.0
 var _sitting := false
@@ -220,6 +221,9 @@ func _begin() -> void:
 	amb.prime()
 	if OS.has_feature("web") and hud != null and hud.sound_tip != null:
 		hud.sound_tip.visible = true
+		hud.refresh_chrome()
+	# The start tap can arrive as an unhandled touch in the same frame.
+	_hint_guard = 0.45
 	if dbg != null and dbg.on:
 		var ends := IslandData.dock_ends()
 		var bench := _seat_named("Bench")
@@ -248,6 +252,8 @@ func _process(delta: float) -> void:
 	# Compile the variants the gate is hiding, before the first orbit or throw.
 	if not _warm_done and rig != null and rig.cam != null:
 		_warm_step()
+	if _hint_guard > 0.0:
+		_hint_guard = maxf(0.0, _hint_guard - delta)
 	if not live:
 		return
 	player.stick = joy.value
@@ -278,11 +284,8 @@ func _process(delta: float) -> void:
 	else:
 		_audit_still = 0.0
 	if hud != null and joy != null and joy.value.length() > 0.2:
-		# The hint lines sit on the planks until he actually moves. Then the deck stays clear.
-		if hud.sound_tip != null:
-			hud.sound_tip.visible = false
-		if hud.hint != null:
-			hud.hint.visible = false
+		# The hint sits above the stick until he actually moves. Then the deck stays clear.
+		hud.dismiss_hints()
 	if player.boy != null:
 		var busy := _sitting or _throwing or player.locked
 		player.boy.note_action(busy, _crouch and not busy, player.speed)
@@ -337,8 +340,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var touch := event as InputEventScreenTouch
 		if joy.take(touch):
 			player.stick = joy.value
+			if joy.value.length() > 0.2 and hud != null:
+				hud.dismiss_hints()
 			return
 		if touch.pressed:
+			if hud != null and _hint_guard <= 0.0:
+				hud.dismiss_hints()
 			_orbit = touch.index
 		elif touch.index == _orbit:
 			_orbit = -1
@@ -903,6 +910,8 @@ func _throw_release() -> void:
 
 
 func _on_release(origin: Vector3, velocity: Vector3) -> void:
+	if rig != null:
+		rig.note_release()
 	call_deferred("_spawn_stone", origin, velocity)
 
 

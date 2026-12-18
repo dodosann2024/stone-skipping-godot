@@ -1228,10 +1228,12 @@ func _beach_points(shore_z: float, count: int, seed_n: int, x0: float, x1: float
 func _scatter_rocks(shore_z: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_sphere(st, Vector3(0, 0.08, 0), 0.16, Color(0.55, 0.52, 0.48))
-	_sphere(st, Vector3(0.1, 0.05, 0.06), 0.1, Color(0.42, 0.4, 0.38))
+	# Sunlit coastal limestone, with a warmer granite lump. The shared prop
+	# material left the underside a hard black face.
+	_sphere(st, Vector3(0, 0.08, 0), 0.16, Color(0.82, 0.74, 0.62))
+	_sphere(st, Vector3(0.1, 0.05, 0.06), 0.1, Color(0.70, 0.62, 0.52))
 	st.generate_normals()
-	_place_multi(st.commit(), _beach_points(shore_z, 26, 31, -9.0, 9.0, -1.6, 2.4), 0.8, 1.6)
+	_place_multi(st.commit(), _beach_points(shore_z, 26, 31, -9.0, 9.0, -1.6, 2.4), 0.8, 1.6, _rock_mat())
 
 
 func _scatter_wood(shore_z: float) -> void:
@@ -1262,7 +1264,21 @@ func _scatter_grass(shore_z: float) -> void:
 	_place_multi(st.commit(), _beach_points(shore_z, 70, 43, -8.0, 8.0, -0.4, 2.8), 0.6, 1.5)
 
 
-func _place_multi(mesh: Mesh, spots: Array[Vector3], s0: float, s1: float) -> void:
+func _rock_mat() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(1.08, 1.02, 0.94)
+	mat.roughness = 0.84
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.08
+	# A warm fill so the face away from the sun is shade, not a black plane.
+	mat.emission_enabled = true
+	mat.emission = Color(0.28, 0.20, 0.12)
+	mat.emission_energy_multiplier = 0.18
+	return mat
+
+
+func _place_multi(mesh: Mesh, spots: Array[Vector3], s0: float, s1: float, mat: Material = null) -> void:
 	if spots.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -1277,7 +1293,7 @@ func _place_multi(mesh: Mesh, spots: Array[Vector3], s0: float, s1: float) -> vo
 		mm.set_instance_transform(i, Transform3D(b, spots[i]))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = _mat(Color(1, 1, 1))
+	mi.material_override = mat if mat != null else _mat(Color(1, 1, 1))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
