@@ -10,9 +10,14 @@ uniform float sway_amp = 0.05;
 
 varying float tip;
 varying vec3 world_pos;
+varying float butter;
+varying float mark;
 
 void vertex() {
 	tip = UV.y;
+	mark = UV.x;
+	// Flowers store a buttercup weight in custom data. Grass leaves it at zero.
+	butter = INSTANCE_CUSTOM.r * clamp(INSTANCE_CUSTOM.g, 0.0, 1.0);
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_pos = w;
 	float gust = sin(game_time * 1.15 + w.x * 0.42 + w.z * 0.37);
@@ -27,8 +32,15 @@ void vertex() {
 
 void fragment() {
 	vec3 c = COLOR.rgb;
+	if (butter > 0.02) {
+		if (mark > 0.5 && mark < 0.8) {
+			c = mix(c, vec3(0.99, 0.86, 0.46), butter);
+		} else if (mark >= 0.8) {
+			c = mix(c, vec3(0.94, 0.62, 0.16), butter * 0.7);
+		}
+	}
 	// The base sits in the sheet instead of reading as a lit card.
-	c *= mix(0.84, 1.0, smoothstep(0.0, 0.28, tip));
+	c *= mix(0.82, 1.0, smoothstep(0.0, 0.35, tip));
 	float speckle = fract(sin(dot(world_pos.xz, vec2(19.1, 73.7))) * 43758.5453);
 	c *= mix(0.94, 1.05, speckle);
 	// Warm the tips that the mesh already painted pale. Petals stay cream.
@@ -39,8 +51,8 @@ void fragment() {
 }
 
 void light() {
-	// Both sides of a blade share one normal. abs() keeps the back face lit
-	// on the compatibility renderer, which has no FRONT_FACING in light().
-	float ndl = clamp(abs(dot(NORMAL, LIGHT)) * 0.62 + 0.38, 0.0, 1.0);
-	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR;
+	// Wrapped light. A flat ribbon stops reading as a stack of facets.
+	float ndl = dot(NORMAL, LIGHT);
+	float wrap = clamp(ndl * 0.40 + 0.66, 0.22, 1.0);
+	DIFFUSE_LIGHT += wrap * ATTENUATION * LIGHT_COLOR;
 }

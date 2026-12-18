@@ -1,0 +1,19 @@
+# 海岛打水漂 · v52
+
+Cut from v51. `docs/index.html` stays on v35 until a version is chosen for it. No new gameplay. The play camera stays inside 30–40° down. The grounding core stays frozen: route audit 100% within 1 cm, walk skate 0, crouch soles 0.00 cm on the tee.
+
+“耐玩度要达到3A制作水准，操作细节和画面要细到离谱。新的版本做完要把这个要求放到下一个版本的要求中。直到达到这个水准。”
+
+“打水漂的游戏制作标准我给你一个参考对象。要做到怪物猎人的游戏水准。塞尔达传说旷野之息的流畅度。”
+
+v51 did not reach either reference. SwiftShader at 390×844 still presents a frame in about 133 ms p50 and 144 ms p95, 149 ms max. Idle on the tee is 48 draws and 66,748 prims. The heaviest sampled view was 90,790 prims. Physics on the final session peaked at 5.95 ms. One earlier session of the same integrator printed 14.26 ms once while walking back. `TIME_PROCESS` still spikes: 926 ms on the throw, 769 ms going into the lie, 727 ms on the orbit. The presented frame stayed inside 149 ms while those jumped. The sea and the ground stay on the full shader. That is the starting point, not the bar.
+
+## Do this next
+
+1. Read the frame on a real iPhone, with 帧时间. SwiftShader is not that phone. The idle cost that did not move is still the skinned `boy_flateyes` plus the scene. Do not decimate that mesh. Do not put the sea or the ground on the cheap path. Do not turn on VRAM compression for the web export without that phone in hand.
+2. The `TIME_PROCESS` spikes above are one frame each. On the v51 verification run the presented frame stayed inside 149 ms while the monitor jumped, including a 926 ms throw spike whose frame deltas were 140, 137, 130 and one 48 ms. Do not treat the monitor number as a stall until a frame delta moves with it. Do not retune the walk to chase a hitch. Leave the route alone: v51 finished `in_1cm=100.0`, `skate_max_cm=0.00`, `walk_skate_cm=0.00`.
+3. The stone step is fixed at 1/120 s. A nominal crouch launch matches at 7 skips and 30.83 m for a 1/120 step, a 1/60 step and a 0.133 s step. Four live crouch throws each settled at 7 skips and 30.58 m. Do not put the integration back on the frame delta. The water response was retuned to get there (`BOUNCE_POP` 1.50, `BOUNCE_KEEP` 0.32, `BOUNCE_DRAG` 0.88, `INC_MAX` 0.56). A raw 1/120 replay of the v50 coefficients is about 12 short hops and 25 m, so do not "restore" those numbers and expect 31 m. Launch speeds and release phase 0.58 were not changed. A stand throw was not measured.
+4. The first contact is inland of the tee. The tee marker is `z=-27.48` and the first skip printed about `x=-0.1 z=-21.2`. The open sea in the upper half of `15_throw_1.png` is not the water the stone is hitting, which is why that frame does not show a plume. The arm and the release share one forward vector. A facing pass has to keep phase 0.58 and the launch speeds, and it has to show the skips on water the camera can actually see. Do not only move the camera and hope. Pitch on this run was 32.4°. Keep the play camera inside 30–40°. The throw frame now holds until the stone is gone; `16_rapid.png` is still that frame, and the boy is readable. Do not go back to clearing it when the arm animation ends.
+5. The close clumps are four-segment curves with wrapped light, 8,124 triangles, and they still read as stylized clumps in `11_sit.png` and `13_lie.png`. 90,790 prims leaves some room under 93k. Spend it on one clump's silhouette, not on more instances. The flowers are the same draw: white daisies and cream-yellow buttercups from instance color. None of that is Monster Hunter detail. The wet-sand band and the shore foam are in the ground shader. The pier shots do not show that lip.
+6. The bench sit in `11_sit.png` puts the calves in front of the front rail and the sandals on the grass. Do not call it one-pixel-clean and do not move the plant unless a device shot shows the rail cutting the leg. A lie from that sit still plays.
+7. Carry both sentences above into v53, unchanged, with whatever this version actually measured.

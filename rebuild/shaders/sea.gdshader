@@ -65,10 +65,10 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
 		return col;
 	}
 	float dist = length(p - r.xy);
-	float rad = 0.42 + age * 1.7;
+	float rad = 0.55 + age * 2.15;
 	float band = abs(dist - rad);
 	// Crisp leading edge, a softer shoulder, and a second ring inside it.
-	float edge = exp(-band * band / 0.009);
+	float edge = exp(-band * band / 0.018);
 	float soft = exp(-band * band / 0.07) * 0.5;
 	float rad2 = max(rad * 0.62, 0.12);
 	float band2 = abs(dist - rad2);
@@ -78,7 +78,10 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col) {
 	col = mix(col, vec3(1.0, 1.0, 1.0), clamp((edge * 1.65 + edge2 * 1.15) * fade, 0.0, 1.0));
 	// Foam patch holds about a second, then thins out.
 	float foam = exp(-dist * dist / (0.07 + age * 0.16)) * (1.0 - smoothstep(0.12, 1.05, age));
-	return mix(col, vec3(0.98, 0.99, 1.0), foam * 0.95);
+	col = mix(col, vec3(0.98, 0.99, 1.0), foam * 0.95);
+	// A short glint where the stone touched, gone before the ring has widened.
+	float spark = exp(-dist * dist / 0.012) * (1.0 - smoothstep(0.0, 0.22, age));
+	return col + vec3(1.0, 0.97, 0.86) * spark * 0.85;
 }
 
 vec3 skim_wake(vec2 p, vec3 col) {
@@ -167,8 +170,10 @@ void fragment() {
 		if (length((wpos - CAMERA_POSITION_WORLD).xz) < 22.0) {
 			open_lace = lace(p * 0.55 + vec2(t * 0.02, -t * 0.015), 0.7) * past * 0.2;
 		}
-		float lip_foam = exp(-pow((d - 0.02) / 0.075, 2.0));
-		lip_foam *= 0.5 + 0.5 * lace(p * 4.4 + vec2(t * 0.07, 0.0), 0.22);
+		float breathe = 0.62 + 0.38 * sin(t * 0.65 + p.x * 0.4);
+		float lip_d = 0.02 + 0.045 * sin(t * 0.5 + p.x * 0.25);
+		float lip_foam = exp(-pow((d - lip_d) / 0.09, 2.0));
+		lip_foam *= breathe * (0.42 + 0.58 * lace(p * 4.4 + vec2(t * 0.07, 0.0), 0.22));
 		foam = clamp(max(max(max(band, drift), open_lace), lip_foam * 0.8), 0.0, 1.0);
 	}
 	vec3 foam_col = mix(vec3(0.97, 0.99, 1.0), vec3(0.28, 0.34, 0.44), night_k);

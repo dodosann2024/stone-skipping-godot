@@ -1347,7 +1347,7 @@ func _meadow() -> void:
 					flowers.append(p + Vector3(rng.randf_range(-0.08, 0.08), 0.0, rng.randf_range(-0.08, 0.08)))
 			z += 0.48 if near else 1.05
 		x += 0.48 if near_col else 1.05
-	var gtris := 18
+	var gtris := 24
 	var ftris := 20
 	print("MEADOW grass=%d flowers=%d tris=%d" % [grass.size(), flowers.size(), grass.size() * gtris + flowers.size() * ftris])
 	_grass_mat = _wind_mat(0.055)
@@ -1382,7 +1382,7 @@ func _tuft_mesh() -> ArrayMesh:
 	for i in 3:
 		var yaw := float(i) * 1.15 + 0.2
 		var h := 0.2 + float(i) * 0.035
-		var curl := 0.09 + float(i) * 0.02
+		var curl := 0.15 + float(i) * 0.03
 		var width := 0.07 - float(i) * 0.008
 		_arc_blade(st, yaw, h, width, curl, base, mid, tip)
 	return st.commit()
@@ -1400,9 +1400,9 @@ func _flower_mesh() -> ArrayMesh:
 		var a := side * 0.012
 		var b := -side * 0.012
 		var tip := dir * 0.055 + Vector3(0, 0.012, 0)
-		_grad_quad(st, a, b, tip + side * 0.16, tip - side * 0.16, leaf, leaf_tip, 0.0, 0.35)
+		_grad_quad(st, a, b, tip + side * 0.16, tip - side * 0.16, leaf, leaf_tip, 0.0, 0.35, 0.2)
 	var stem_c := Color(0.24, 0.4, 0.16)
-	_grad_quad(st, Vector3(-0.006, 0.0, 0.0), Vector3(0.006, 0.0, 0.0), Vector3(-0.005, 0.07, 0.0), Vector3(0.005, 0.07, 0.0), stem_c, stem_c.lightened(0.08), 0.0, 0.3)
+	_grad_quad(st, Vector3(-0.006, 0.0, 0.0), Vector3(0.006, 0.0, 0.0), Vector3(-0.005, 0.07, 0.0), Vector3(0.005, 0.07, 0.0), stem_c, stem_c.lightened(0.08), 0.0, 0.3, 0.2)
 	var cream := Color(0.97, 0.95, 0.88)
 	var warm := Color(0.93, 0.88, 0.72)
 	for i in 5:
@@ -1412,7 +1412,7 @@ func _flower_mesh() -> ArrayMesh:
 		var root := Vector3(0, 0.078, 0) + dir * 0.008
 		var tip := Vector3(0, 0.108, 0) + dir * 0.062
 		var half := side * 0.02
-		_grad_quad(st, root + side * 0.008, root - side * 0.008, tip + half, tip - half, warm, cream, 0.4, 1.0)
+		_grad_quad(st, root + side * 0.008, root - side * 0.008, tip + half, tip - half, warm, cream, 0.4, 1.0, 0.62)
 	var yolk := Color(0.96, 0.72, 0.16)
 	var top := Vector3(0, 0.1, 0)
 	var cy := 0.078
@@ -1422,7 +1422,7 @@ func _flower_mesh() -> ArrayMesh:
 		var a1 := TAU * float(i + 1) / 4.0
 		var p0 := Vector3(cos(a0) * cr, cy, sin(a0) * cr)
 		var p1 := Vector3(cos(a1) * cr, cy, sin(a1) * cr)
-		_grad_tri(st, p0, p1, top, yolk, 0.45)
+		_grad_tri(st, p0, p1, top, yolk, 0.45, 0.92)
 	return st.commit()
 
 
@@ -1431,46 +1431,88 @@ func _arc_blade(st: SurfaceTool, yaw: float, height: float, width: float, curl: 
 	var s := sin(yaw)
 	var fwd := Vector3(c, 0.0, s)
 	var side := Vector3(-s, 0.0, c)
-	var p0 := Vector3.ZERO
-	var p1 := fwd * (curl * 0.22) + Vector3(0, height * 0.38, 0)
-	var p2 := fwd * (curl * 0.62) + Vector3(0, height * 0.72, 0)
-	var p3 := fwd * curl + Vector3(0, height * 0.9, 0)
-	p3.y -= height * 0.08
-	var cm := c0.lerp(c1, 0.45)
-	_grad_quad(st, p0 + side * width, p0 - side * width, p1 + side * width * 0.72, p1 - side * width * 0.72, c0, cm, 0.0, 0.34)
-	_grad_quad(st, p1 + side * width * 0.72, p1 - side * width * 0.72, p2 + side * width * 0.4, p2 - side * width * 0.4, cm, c1, 0.34, 0.68)
-	_grad_quad(st, p2 + side * width * 0.4, p2 - side * width * 0.4, p3 + side * width * 0.1, p3 - side * width * 0.1, c1, c2, 0.68, 1.0)
+	var segs := 4
+	var pts: Array[Vector3] = []
+	for i in segs + 1:
+		var t := float(i) / float(segs)
+		var curl_t := curl * t * t
+		var bow := sin(t * PI) * height * 0.18
+		var droop := height * 0.22 * t * t * t
+		var y := height * t * 0.94 + bow * 0.4 - droop
+		pts.append(fwd * curl_t + Vector3(0.0, y, 0.0))
+	for i in segs:
+		var t0 := float(i) / float(segs)
+		var t1 := float(i + 1) / float(segs)
+		var w0 := width * pow(1.0 - t0, 1.05)
+		var w1 := width * pow(1.0 - t1, 1.05)
+		w0 = maxf(w0, width * 0.06)
+		w1 = maxf(w1, width * 0.035)
+		var p0: Vector3 = pts[i]
+		var p1: Vector3 = pts[i + 1]
+		var tangent := p1 - p0
+		if tangent.length_squared() < 1e-8:
+			tangent = Vector3.UP
+		else:
+			tangent = tangent.normalized()
+		var face := side.cross(tangent)
+		if face.length_squared() < 1e-8:
+			face = Vector3.UP
+		else:
+			face = face.normalized()
+		if face.y < 0.0:
+			face = -face
+		# A soft round section, so the ribbon is not one flat normal.
+		var n_l := (face * 0.42 + Vector3.UP * 0.72 - side * 0.22).normalized()
+		var n_r := (face * 0.42 + Vector3.UP * 0.72 + side * 0.22).normalized()
+		var col0 := _blade_color(c0, c1, c2, t0)
+		var col1 := _blade_color(c0, c1, c2, t1)
+		var a := p0 + side * w0
+		var b := p0 - side * w0
+		var cq := p1 + side * w1
+		var d := p1 - side * w1
+		_wind_vert(st, a, n_l, col0, t0)
+		_wind_vert(st, b, n_r, col0, t0)
+		_wind_vert(st, cq, n_l, col1, t1)
+		_wind_vert(st, b, n_r, col0, t0)
+		_wind_vert(st, d, n_r, col1, t1)
+		_wind_vert(st, cq, n_l, col1, t1)
 
 
-func _grad_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, c_root: Color, c_tip: Color, v0: float, v1: float) -> void:
+func _blade_color(c0: Color, c1: Color, c2: Color, t: float) -> Color:
+	if t < 0.55:
+		return c0.lerp(c1, t / 0.55)
+	return c1.lerp(c2, (t - 0.55) / 0.45)
+
+
+func _grad_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, c_root: Color, c_tip: Color, v0: float, v1: float, u: float = 0.5) -> void:
 	var n := (b - a).cross(c - a)
 	if n.length_squared() < 1e-10:
 		n = Vector3.UP
 	else:
 		n = n.normalized()
-	_wind_vert(st, a, n, c_root, v0)
-	_wind_vert(st, b, n, c_root, v0)
-	_wind_vert(st, c, n, c_tip, v1)
-	_wind_vert(st, b, n, c_root, v0)
-	_wind_vert(st, d, n, c_tip, v1)
-	_wind_vert(st, c, n, c_tip, v1)
+	_wind_vert(st, a, n, c_root, v0, u)
+	_wind_vert(st, b, n, c_root, v0, u)
+	_wind_vert(st, c, n, c_tip, v1, u)
+	_wind_vert(st, b, n, c_root, v0, u)
+	_wind_vert(st, d, n, c_tip, v1, u)
+	_wind_vert(st, c, n, c_tip, v1, u)
 
 
-func _grad_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color, v: float) -> void:
+func _grad_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color, v: float, u: float = 0.5) -> void:
 	var n := (b - a).cross(c - a)
 	if n.length_squared() < 1e-10:
 		n = Vector3.UP
 	else:
 		n = n.normalized()
-	_wind_vert(st, a, n, col, v)
-	_wind_vert(st, b, n, col, v)
-	_wind_vert(st, c, n, col.lightened(0.08), minf(v + 0.2, 1.0))
+	_wind_vert(st, a, n, col, v, u)
+	_wind_vert(st, b, n, col, v, u)
+	_wind_vert(st, c, n, col.lightened(0.08), minf(v + 0.2, 1.0), u)
 
 
-func _wind_vert(st: SurfaceTool, p: Vector3, n: Vector3, col: Color, v: float) -> void:
+func _wind_vert(st: SurfaceTool, p: Vector3, n: Vector3, col: Color, v: float, u: float = 0.5) -> void:
 	st.set_normal(n)
 	st.set_color(col)
-	st.set_uv(Vector2(0.5, v))
+	st.set_uv(Vector2(u, v))
 	st.add_vertex(p)
 
 
@@ -1480,6 +1522,7 @@ func _scatter_wind(spots: Array[Vector3], mesh: Mesh, mat: Material, seed_n: int
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = true
 	mm.mesh = mesh
 	mm.instance_count = spots.size()
 	var rng := RandomNumberGenerator.new()
@@ -1491,7 +1534,18 @@ func _scatter_wind(spots: Array[Vector3], mesh: Mesh, mat: Material, seed_n: int
 			b = b * Basis(Vector3.RIGHT, rng.randf_range(-0.22, 0.08))
 		b = b.scaled(Vector3(s, rng.randf_range(0.84, 1.16), s))
 		mm.set_instance_transform(i, Transform3D(b, spots[i]))
-		mm.set_instance_color(i, Color(rng.randf_range(0.9, 1.06), rng.randf_range(0.94, 1.08), rng.randf_range(0.88, 1.02)))
+		if tilt and rng.randf() < 0.46:
+			# Buttercup. Same mesh and the same draw. Instance color warms the petals;
+			# custom data is the same tint for the shader, which the web renderer may ignore.
+			var warm := rng.randf_range(0.78, 1.0)
+			mm.set_instance_custom_data(i, Color(1.0, warm, 0.0, 0.0))
+			mm.set_instance_color(i, Color(1.0, 0.84 + warm * 0.06, 0.46))
+		elif tilt:
+			mm.set_instance_custom_data(i, Color(0.0, 0.0, 0.0, 0.0))
+			mm.set_instance_color(i, Color(rng.randf_range(0.98, 1.04), rng.randf_range(0.98, 1.03), rng.randf_range(0.96, 1.02)))
+		else:
+			mm.set_instance_custom_data(i, Color(0.0, 0.0, 0.0, 0.0))
+			mm.set_instance_color(i, Color(rng.randf_range(0.92, 1.06), rng.randf_range(0.96, 1.08), rng.randf_range(0.82, 0.98)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = mat

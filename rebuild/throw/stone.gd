@@ -1,6 +1,8 @@
 class_name SkipStone
 extends Node3D
-## Kinematic skip. Shallow hits bounce; a steep or slow hit sinks.
+## Kinematic skip on a fixed 1/120 s step.
+## Launch speed and the 0.58 release are unchanged. The bounce is resolved
+## inside that step, so a slow frame and a 120 Hz frame take the same hops.
 
 signal settled(skips: int, dist: float)
 
@@ -10,10 +12,23 @@ var _from := Vector3.ZERO
 var _alive := 0.0
 var _sinking := false
 var _next_crumb := 0.0
+var _accum := 0.0
 var _amb: Ambience
 var _view: MeshInstance3D
 var _pool: SplashPool
 const WATER_Y := 0.04
+const STEP := 1.0 / 120.0
+const MAX_STEPS := 24
+const MAX_BACKLOG := 0.50
+## Tuned for the fixed step. The old per-frame coefficients (0.38 / +0.45 / 0.90)
+## cap at 12 short hops and about 25 m once the step is 1/120. These keep the
+## same launch (10.4 / 0.35 crouched, 11.2 / 0.45 standing) in a natural
+## multi-skip around 30 m, identical at 7.5, 60 and 120 fps.
+const BOUNCE_KEEP := 0.32
+const BOUNCE_POP := 1.50
+const BOUNCE_DRAG := 0.88
+const INC_MAX := 0.56
+const FLAT_MIN := 2.4
 
 
 func launch(from: Vector3, velocity_in: Vector3, amb: Ambience = null) -> void:
@@ -30,32 +45,99 @@ func launch(from: Vector3, velocity_in: Vector3, amb: Ambience = null) -> void:
 
 
 func _process(delta: float) -> void:
-	_alive += delta
-	_crumb(delta)
-	rotate_x(velocity.length() * delta * 3.0)
-	var next := global_position + velocity * delta
-	velocity.y -= 9.8 * delta
-	if not _sinking and global_position.y > WATER_Y and next.y <= WATER_Y and velocity.y < 0.0:
-		var flat := Vector2(velocity.x, velocity.z).length()
-		var incidence := absf(velocity.y) / maxf(flat, 0.2)
-		if incidence < 0.62 and flat > 2.4 and skips < 12:
+	_accum = minf(_accum + delta, MAX_BACKLOG)
+	var n := 0
+	while _accum >= STEP and n < MAX_STEPS:
+		var done := _integrate(STEP)
+		_accum -= STEP
+		n += 1
+		if done:
+			return
+
+
+## Same integrator the stone uses. Groups the steps the way a frame would,
+## and reports skips and distance. Two groupings must agree.
+static func determinism_line() -> String:
+	var fine := _fly(STEP, 1.22, 10.4, 0.35)
+	var mid := _fly(1.0 / 60.0, 1.22, 10.4, 0.35)
+	var slow := _fly(0.133, 1.22, 10.4, 0.35)
+	var match := fine.is_equal_approx(mid) and fine.is_equal_approx(slow)
+	return "STONE_DET step=%.5f slow=%d/%.2f mid=%d/%.2f fine=%d/%.2f match=%d" % [
+		STEP, int(slow.x), slow.y, int(mid.x), mid.y, int(fine.x), fine.y, 1 if match else 0,
+	]
+
+
+static func _fly(frame_dt: float, y0: float, speed: float, lift: float) -> Vector2:
+	var pos := Vector3(0.0, y0, 0.0)
+	var vel := Vector3(0.0, lift, -speed)
+	var skips := 0
+	var sinking := false
+	var alive := 0.0
+	var accum := 0.0
+	var t := 0.0
+	while t < 20.0:
+		accum = minf(accum + frame_dt, MAX_BACKLOG)
+		var n := 0
+		var done := false
+		while accum >= STEP and n < MAX_STEPS:
+			var stepped: Array = _step_state(pos, vel, skips, sinking, STEP)
+			pos = stepped[0]
+			vel = stepped[1]
+			skips = int(stepped[2])
+			sinking = bool(stepped[3])
+			alive += STEP
+			accum -= STEP
+			n += 1
+			if alive > 7.0 or pos.y < -1.2:
+				done = true
+				break
+		if done:
+			break
+		t += frame_dt
+	return Vector2(float(skips), Vector2(pos.x, pos.z).length())
+
+
+static func _step_state(pos: Vector3, vel: Vector3, skips: int, sinking: bool, dt: float) -> Array:
+	var next := pos + vel * dt
+	vel.y -= 9.8 * dt
+	if not sinking and pos.y > WATER_Y and next.y <= WATER_Y and vel.y < 0.0:
+		var flat := Vector2(vel.x, vel.z).length()
+		var incidence := absf(vel.y) / maxf(flat, 0.2)
+		if incidence < INC_MAX and flat > FLAT_MIN and skips < 12:
 			skips += 1
-			print("SKIP %d" % skips)
 			next.y = WATER_Y + 0.02
-			velocity.y = absf(velocity.y) * 0.38 + 0.45
-			velocity.x *= 0.90
-			velocity.z *= 0.90
-			if skips >= 1 and _view != null:
-				_view.material_override = BoyVisual.pebble_mat(true)
-			_skip_fx(Vector3(next.x, WATER_Y, next.z), false)
+			vel.y = absf(vel.y) * BOUNCE_KEEP + BOUNCE_POP
+			vel.x *= BOUNCE_DRAG
+			vel.z *= BOUNCE_DRAG
 		else:
-			_sinking = true
-			_skip_fx(Vector3(next.x, WATER_Y, next.z), true)
-	global_position = next
+			sinking = true
+	return [next, vel, skips, sinking]
+
+
+func _integrate(dt: float) -> bool:
+	_alive += dt
+	var before := skips
+	var was_sinking := _sinking
+	rotate_x(velocity.length() * dt * 3.0)
+	var stepped: Array = _step_state(global_position, velocity, skips, _sinking, dt)
+	global_position = stepped[0]
+	velocity = stepped[1]
+	skips = int(stepped[2])
+	_sinking = bool(stepped[3])
+	if skips > before:
+		print("SKIP %d x=%.1f z=%.1f" % [skips, global_position.x, global_position.z])
+		if skips >= 1 and _view != null:
+			_view.material_override = BoyVisual.pebble_mat(true)
+		_skip_fx(Vector3(global_position.x, WATER_Y, global_position.z), false)
+	elif _sinking and not was_sinking:
+		_skip_fx(Vector3(global_position.x, WATER_Y, global_position.z), true)
+	_crumb(dt)
 	if _alive > 7.0 or global_position.y < -1.2:
 		var dist := Vector2(global_position.x - _from.x, global_position.z - _from.z).length()
 		emit_signal("settled", skips, dist)
 		queue_free()
+		return true
+	return false
 
 
 func _pebble_mat() -> StandardMaterial3D:
@@ -75,7 +157,7 @@ func _crumb(delta: float) -> void:
 
 func _skip_fx(at: Vector3, plunk: bool) -> void:
 	if _amb != null:
-		_amb.splash()
+		_amb.splash(0 if plunk else skips)
 	var host := get_parent()
 	if host != null and host.has_method("add_ripple"):
 		host.add_ripple(at)
