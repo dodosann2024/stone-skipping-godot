@@ -382,7 +382,10 @@ func _prompts() -> void:
 	# Stay on screen through the throw. v43 kept 打水漂 and 半蹲 up while the stone flew.
 	hud.throw_btn.visible = on_tee and not _sitting
 	hud.pose_btn.visible = on_tee and not _sitting
-	hud.show_aim(on_tee and not _sitting)
+	# The sliders stay for aiming. They leave while the arm or the stone is in play,
+	# then come back on the next prompt once both are done.
+	var flying := _stone != null and is_instance_valid(_stone)
+	hud.show_aim(on_tee and not _sitting and not _throwing and not flying)
 	hud.pose_btn.text = "站立" if _crouch else "半蹲"
 	var near := _nearest_seat()
 	var kind := ""
@@ -1166,12 +1169,12 @@ func _print_pier_feet() -> void:
 
 
 func _sea_mesh() -> ArrayMesh:
-	# Dense centre, then a coarse skirt far enough that the fade hides the edge.
+	# Dense centre, then a coarse skirt past the 220 m horizon blend.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 32
 	var half := 45.0
-	var far := 180.0
+	var far := 260.0
 	var grid: Array = []
 	for z in n + 1:
 		var row: Array[Vector3] = []
@@ -1184,8 +1187,10 @@ func _sea_mesh() -> ArrayMesh:
 			var b: Vector3 = grid[z][x + 1]
 			var c: Vector3 = grid[z + 1][x]
 			var d: Vector3 = grid[z + 1][x + 1]
-			_sea_tri(st, a, c, b)
-			_sea_tri(st, b, c, d)
+			# a,b,c faces up. The other order is a back face, and cull_back
+			# then shows the sky where the sea should be.
+			_sea_tri(st, a, b, c)
+			_sea_tri(st, b, d, c)
 	_sea_skirt(st, grid, half, far)
 	st.generate_normals()
 	return st.commit()
@@ -1217,13 +1222,15 @@ func _sea_skirt(st: SurfaceTool, grid: Array, half: float, far: float) -> void:
 
 
 func _sea_up(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	# generate_normals() faces the opposite way from Vector3.cross.
+	# Pick the winding that comes out pointing up, or the sea is culled.
 	var n := (b - a).cross(c - a)
 	if n.y >= 0.0:
-		_sea_tri(st, a, b, c)
-		_sea_tri(st, b, d, c)
-	else:
 		_sea_tri(st, a, c, b)
 		_sea_tri(st, c, d, b)
+	else:
+		_sea_tri(st, a, b, c)
+		_sea_tri(st, b, d, c)
 
 
 func _sea_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:

@@ -20,20 +20,20 @@ v53, one touch session (walk, run, orbit, shore stop, bench sit / lie / stand, p
 
 | moment | frame | p50 | p95 | max | draws | prims |
 | --- | --- | --- | --- | --- | --- | --- |
-| idle, before the first walk | 133.25 ms | 133.79 | 138.56 | 140.15 | 46 | 66,854 |
-| walk | 135.62 ms | 134.55 | 141.60 | 146.20 | 50 | 67,878 |
-| orbit, finger down | 123.40 ms | 133.58 | 142.89 | 146.20 | 55 | 77,094 |
-| after the orbit | 131.35 ms | 133.39 | 142.89 | 146.20 | 89 | 83,188 |
-| toward the meadow | 126.89 ms | 133.25 | 143.52 | 148.23 | 58 | 91,144 |
-| lie | 138.56 ms | 133.08 | 144.66 | 149.11 | 52 | 81,102 |
-| walk back, heaviest | 139.86 ms | 132.83 | 144.13 | 149.11 | 84 | 92,710 |
-| pier, before the throw | 118.96 ms | 133.25 | 144.62 | 149.11 | 8 | 53,252 |
-| throw | 137.52 ms | 133.34 | 143.56 | 149.11 | 10 | 53,438 |
-| east beach, open | 144.02 ms | 133.46 | 145.07 | 149.85 | 8 | 61,810 |
+| idle, before the first walk | 136.88 ms | 133.63 | 137.78 | 140.78 | 46 | 66,854 |
+| walk | 141.97 ms | 133.04 | 141.97 | 148.47 | 54 | 68,074 |
+| orbit, finger down | 127.76 ms | 132.66 | 143.85 | 148.47 | 64 | 76,974 |
+| after the orbit | 139.94 ms | 133.49 | 144.05 | 148.80 | 87 | 85,408 |
+| toward the meadow | 127.66 ms | 132.87 | 144.14 | 148.80 | 46 | 88,538 |
+| lie | 133.06 ms | 133.41 | 144.14 | 148.80 | 52 | 81,662 |
+| walk back, heaviest | 124.04 ms | 133.41 | 144.14 | 148.80 | 88 | 92,576 |
+| pier, before the throw | 145.18 ms | 133.16 | 144.80 | 148.50 | 8 | 53,252 |
+| throw | 127.04 ms | 133.30 | 144.13 | 147.74 | 26 | 53,938 |
+| east beach, open | 135.09 ms | 133.24 | 144.30 | 147.46 | 8 | 61,810 |
 
-The session settled at about **133 ms p50, 145 ms p95, 150 ms max**. Idle is **46 draws and 66,854 prims**. The heaviest sampled view was **92,710 prims**, under 93,000. Shadow draws stay **0** on SwiftShader. The sea mesh gained a coarse skirt past the old 90 m plane. That is most of the extra prims.
+The session settled at about **133 ms p50, 144 ms p95, 149 ms max**. Idle is **46 draws and 66,854 prims**. The heaviest sampled view was **92,576 prims**, under 93,000. Shadow draws stay **0** on SwiftShader. The sea skirt is the same triangle count as before this pass. Facing the triangles up did not add prims.
 
-Sampled physics peaked at **17.18 ms**, on the walk toward the bench, not on the throw. `TIME_PROCESS` still jumps while the presented frame does not: **662 ms** on the orbit, **548 ms** on the throw, **544 ms** walking the pier, **537 ms** approaching the bench. The presented-frame max on the session is 150 ms.
+Sampled physics peaked at **13.23 ms**, on the meadow walk, not on the throw. `TIME_PROCESS` still jumps while the presented frame does not: **884 ms** after the lie, **790 ms** on the sit, **766 ms** on the orbit. The presented-frame max on the session is 149 ms.
 
 Crouch on the tee printed `CROUCH gap_cm=0.00/0.00`. Later samples stayed on `0.00` or `-0.00`. Glyph check: `chars=488 missing=0`. Touch audit `FAILS 0`. The log has no `Animation not found`. The throw camera printed `THROW_PITCH deg=8.7`. Screenshots are in `screenshots/v53/`.
 
@@ -43,7 +43,7 @@ Live throws, tee marker `z=-27.48`, release forward `(0, 0, -1)`, aim sliders at
 
 | throw | skips | dist | first contact | later contacts, z |
 | --- | --- | --- | --- | --- |
-| crouch, overlapping the next | 7 | 31.26 m | x=0.2 z=-33.3 | -39.3, -43.6, -47.2, -50.4, -53.1, -55.4 |
+| crouch, overlapping the next | 7 | 31.26 m | x=0.2 z=-33.3 | -39.3, -43.7, -47.3, -50.4, -53.1, -55.4 |
 | crouch | 7 | 31.17 m | x=0.2 z=-33.2 | -39.2, -43.6, -47.2, -50.3, -53.0, -55.4 |
 | crouch | 7 | 31.17 m | x=0.2 z=-33.2 | -39.2, -43.5, -47.1, -50.3, -53.0, -55.3 |
 | crouch | 7 | 31.17 m | x=0.2 z=-33.2 | same |
@@ -52,9 +52,9 @@ Live throws, tee marker `z=-27.48`, release forward `(0, 0, -1)`, aim sliders at
 
 The pier's sea end is about `z=-29.9`. Every contact is past that end, and each skip's z is more negative than the one before it. The wrist left from about `(0.21, 1.26, -27.60)` on the crouch and `(0.21, 1.28, -27.59)` on the stand. v52's wrist was about `y=1.12` / `1.14`. The low sidearm still releases higher than that, so the same speeds travel a bit farther: 31.17 m and 35.53 m instead of 30.58 m and 34.93 m. The two clean crouch throws matched each other. The two stand throws matched each other. The 31.26 m figure is the throw that was still in the air when the next one started.
 
-The web route (`?debug=1&route=1`) finished `ROUTE_DONE m=110.0 stance=3978 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00`.
+The web route (`?debug=1&route=1`) finished `ROUTE_DONE m=110.0 stance=3963 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00`.
 
-The pier corner walk, after arriving at the tee and before the crouch, reached all four corners of the wide platform (sea-left, sea-right, inland-right, inland-left). The log line is `PIER_CORNERS sea_left:ok d=0.04 sea_right:ok d=0.00 in_right:ok d=0.07 in_left:ok d=0.04 jump=0 off=0 feet=8 plantedBad=0 settled=5 skateBad=0`. Settled samples on the planks are `gap=0.00/0.00` and `skate=0.00`. A stride still lifts one sole. The planted sole stayed within 1 cm. No sample jumped more than 4 m, and none left the platform.
+The pier corner walk, after arriving at the tee and before the crouch, reached all four corners of the wide platform (sea-left, sea-right, inland-right, inland-left). The log line is `PIER_CORNERS sea_left:ok d=0.03 sea_right:ok d=0.02 in_right:ok d=0.13 in_left:ok d=0.25 jump=0 off=0 feet=7 plantedBad=0 settled=5 skateBad=0`. Settled samples on the planks are `gap=0.00/0.00` and `skate=0.00`. A stride still lifts one sole. The planted sole stayed within 1 cm. No sample jumped more than 4 m, and none left the platform.
 
 ## What changed
 
@@ -74,12 +74,16 @@ The still crouch is a lower ready stance, not the folded ball. Hip drop is 0.16 
 
 The throw is a low sidearm. The arm stays near knee height through the coil, the whip, and the follow-through. Release is still phase 0.58, still along `basis.z`. The flat pebble is placed from the hand pose, thin face up, and hidden once the stone leaves. `15_throw_0.png` shows it in the right hand while that arm is back. A frame hitch no longer skips the windup: the pose advances at most 1/30 s per frame. At 60 fps and at 30 fps that cap does not change the timing.
 
-方向, 仰角 and 力度 sit on the left of the tee, clear of the right-hand buttons and of the debug panel. Defaults are 0°, 0° and 100, which is power 1. Yaw turns the body before the release, so it is not added again inside the velocity. Elevation and power scale the existing launch: `Vector2(speed, lift).rotated(elev) * lerp(0.62, 1.0, power)`. At the defaults that is the old vector.
+方向, 仰角 and 力度 sit in a shorter panel at the lower left, above the stick, clear of the boy and of the right-hand buttons. The panel hides while the arm is throwing or a stone is still in the air, and it comes back when the stone is gone. This run printed `AIM 0 0 0 hidden` on the windup, the first skip, and the rapid throw, then `AIM_BACK 1`. Defaults are 0°, 0° and 100, which is power 1. Yaw turns the body before the release, so it is not added again inside the velocity. Elevation and power scale the existing launch: `Vector2(speed, lift).rotated(elev) * lerp(0.62, 1.0, power)`. At the defaults that is the old vector.
 
 ### Water
 
-The splash pool no longer builds cylinder cones, annulus discs, or crumb streaks. A contact gets a low forward crown, about 0.36–0.72 m, and a handful of ballistic droplets. The sea shader's rings are soft crests that fade, not solid white discs, and a short trail joins the last contacts. The sea plane extends with a skirt, and the far water fades into the same warm horizon colour as the sky, so the old hard edge and the dark teal band above it are gone in `15_throw_1.png`. The still shows one small crown, not a foamy line you can trace across all seven skips.
+The splash pool no longer builds cylinder cones, annulus discs, or crumb streaks. A contact gets a low forward crown, about 0.36–0.72 m, and a handful of ballistic droplets. The sea shader's rings are soft crests that fade, not solid white discs, and a short trail joins the last contacts.
+
+The pale ocean in the first v53 stills was not a colour mix. The sea triangles were wound so `generate_normals()` pointed down. `cull_back` dropped the top faces, and the 8° camera looked through the hole at the procedural sky. That sky's ground colour is the cream. `Vector3.cross` and `generate_normals()` disagree on sign, so the skirt's "face up" test was picking the culled winding too. Both now use the winding that comes out pointing up.
+
+Horizon colour stays at 0 until 90 m and only meets the sky colour between 90 m and 220 m. Alpha stays opaque through the skip lane and dissolves from 210 m to 255 m. The skirt reaches 260 m so that edge is past the fade. Open water roughness is 0.48 and specular is 0.16. At 0.12 the 8° eye mirrored the sun into a white sheet. `15_throw_1.png` is deep blue with a white crown on it. A centre sample of that water, screen y=400, read (50, 80, 106). The walk view in `14b_crouch.png` is the same blue, (26, 74, 107) above the boy.
 
 ## What this is not
 
-Not 60 fps. Not an iPhone measurement. Not Monster Hunter. Not Breath of the Wild. The presented frame on SwiftShader is the same band as v52. The heaviest view is 92,710 prims, close to the 93,000 cap, because of the sea skirt. The live crouch is 31.17 m, not 30.58 m, because the wrist sits higher. The pier fix is the overlapping deck and the mediump wood pattern; a phone has not confirmed the strobe is gone. The splash in the stills is small. `TIME_PROCESS` still jumps by half a second. The bench sit was not moved. That is the step, not the bar.
+Not 60 fps. Not an iPhone measurement. Not Monster Hunter. Not Breath of the Wild. The presented frame on SwiftShader is the same band as v52. The heaviest view is 92,576 prims, close to the 93,000 cap. The live crouch is 31.17 m, not 30.58 m, because the wrist sits higher. The pier fix is the overlapping deck and the mediump wood pattern; a phone has not confirmed the strobe is gone. The splash in the stills is one crown, not a trail across all seven skips. `TIME_PROCESS` still jumps by half a second. The bench sit was not moved. That is the step, not the bar.

@@ -74,7 +74,7 @@ async function openGame(browser, port, html, query) {
   page.on("console", (msg) => {
     const t = msg.text();
     lines.push(t);
-    if (t.includes("ERROR") || t.includes("SHADER") || t.includes("ROUTE_") || t.includes("FAIL") || t.includes("PROFILE") || t.includes("SIT_") || t.includes("MARK") || t.includes("CROUCH") || t.includes("PIER_CLIP") || t.includes("PIER_FEET") || t.includes("SPIKE") || t.includes("MEADOW") || t.includes("Animation") || t.includes("STONE") || t.includes("THROW_PITCH") || t.includes("SKIP ") || t.includes("RELEASE ") || t.includes("THROW_FACE") || t.includes("ARM_WIND") || t.includes("PEBBLE")) {
+    if (t.includes("ERROR") || t.includes("SHADER") || t.includes("ROUTE_") || t.includes("FAIL") || t.includes("PROFILE") || t.includes("SIT_") || t.includes("MARK") || t.includes("CROUCH") || t.includes("PIER_CLIP") || t.includes("PIER_FEET") || t.includes("SPIKE") || t.includes("MEADOW") || t.includes("Animation") || t.includes("STONE") || t.includes("THROW_PITCH") || t.includes("SKIP ") || t.includes("RELEASE ") || t.includes("THROW_FACE") || t.includes("ARM_WIND") || t.includes("PEBBLE") || t.includes("AIM_PANEL")) {
       console.log("CON", t.slice(0, 240));
     }
   });
@@ -344,12 +344,14 @@ async function full(page, client, lines, outDir) {
   const windStart = Date.now();
   while (Date.now() - windStart < 8000 && !lines.some((l) => l.includes("ARM_WIND"))) await sleep(30);
   await shot(page, path.join(outDir, "15_throw_0.png"));
+  const aimAtWind = lastAim(lines);
   const skipStart = Date.now();
   while (Date.now() - skipStart < 4500 && !lines.some((l) => l.includes("SKIP 1"))) {
     await sleep(40);
   }
   await sleep(220);
   await shot(page, path.join(outDir, "15_throw_1.png"));
+  const aimAtSkip = lastAim(lines);
   await tap(client, 312, 258);
   await sleep(500);
   await tap(client, 312, 258);
@@ -357,9 +359,15 @@ async function full(page, client, lines, outDir) {
   await tap(client, 312, 258);
   await sleep(2200);
   await shot(page, path.join(outDir, "16_rapid.png"));
+  const aimAtRapid = lastAim(lines);
+  let aimBad = aimAtWind !== "0" || aimAtSkip !== "0" || aimAtRapid !== "0";
+  console.log("AIM", aimAtWind, aimAtSkip, aimAtRapid, aimBad ? "BAD" : "hidden");
 
   // Two clean crouch throws after the previous stone has settled.
   await sleep(6000);
+  const aimBack = lastAim(lines);
+  if (aimBack !== "1") aimBad = true;
+  console.log("AIM_BACK", aimBack || "none");
   const stoneLines = () => lines.filter((l) => l.includes("STONE skips="));
   const before = stoneLines().length;
   await tap(client, 312, 258);
@@ -453,7 +461,16 @@ async function full(page, client, lines, outDir) {
     if (Math.abs(parseFloat(m[1])) > 1 || Math.abs(parseFloat(m[2])) > 1) gapBad = true;
   }
   if (gapBad) console.log("CROUCH_GAP_BAD");
-  return bad.length + (gapBad ? 1 : 0) + pier.length + (stoneBad ? 1 : 0) + (standBad ? 1 : 0) + (seaBad ? 1 : 0) + (pitchBad ? 1 : 0) + (cornerBad ? 1 : 0);
+  return bad.length + (gapBad ? 1 : 0) + pier.length + (stoneBad ? 1 : 0) + (standBad ? 1 : 0) + (seaBad ? 1 : 0) + (pitchBad ? 1 : 0) + (cornerBad ? 1 : 0) + (aimBad ? 1 : 0);
+}
+
+function lastAim(lines) {
+  let v = null;
+  for (const l of lines) {
+    const m = l.match(/AIM_PANEL (\d)/);
+    if (m) v = m[1];
+  }
+  return v;
 }
 
 function seawardGroups(lines) {

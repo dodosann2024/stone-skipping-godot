@@ -83,33 +83,41 @@ func _with_cjk(font: Font) -> Font:
 
 
 func _aim_panel() -> void:
+	# Lower-left, above the stick. The stick's capture circle tops out about
+	# 196 px from the bottom; this panel ends 178 px up so a full run still lands.
 	aim_box = Control.new()
-	aim_box.position = Vector2(12, 468)
-	aim_box.custom_minimum_size = Vector2(168, 168)
+	aim_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	aim_box.offset_left = 8.0
+	aim_box.offset_right = 156.0
+	aim_box.offset_top = -292.0
+	aim_box.offset_bottom = -178.0
+	aim_box.custom_minimum_size = Vector2(148, 114)
 	aim_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	aim_box.visible = false
 	add_child(aim_box)
 	var panel := Panel.new()
 	panel.position = Vector2(0, 0)
-	panel.size = Vector2(168, 168)
+	panel.size = Vector2(148, 114)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.05, 0.1, 0.14, 0.72)
 	box.set_corner_radius_all(12)
-	box.set_content_margin_all(8)
+	box.set_content_margin_all(6)
 	panel.add_theme_stylebox_override("panel", box)
 	aim_box.add_child(panel)
-	_aim_label("方向", Vector2(10, 6))
-	yaw_slider = _slider(Vector2(8, 28), -35.0, 35.0, 0.0)
-	_aim_label("仰角", Vector2(10, 58))
-	elev_slider = _slider(Vector2(8, 80), -4.0, 14.0, 0.0)
-	_aim_label("力度", Vector2(10, 110))
-	power_slider = _slider(Vector2(8, 132), 62.0, 100.0, 100.0)
+	_aim_label("方向", Vector2(8, 2))
+	yaw_slider = _slider(Vector2(6, 18), -35.0, 35.0, 0.0)
+	_aim_label("仰角", Vector2(8, 38))
+	elev_slider = _slider(Vector2(6, 54), -4.0, 14.0, 0.0)
+	_aim_label("力度", Vector2(8, 74))
+	power_slider = _slider(Vector2(6, 90), 62.0, 100.0, 100.0)
 
 
 func show_aim(on: bool) -> void:
-	if aim_box != null:
-		aim_box.visible = on
+	if aim_box == null or aim_box.visible == on:
+		return
+	aim_box.visible = on
+	print("AIM_PANEL %d" % (1 if on else 0))
 
 
 func aim_yaw_deg() -> float:
@@ -136,8 +144,8 @@ func _aim_label(text: String, pos: Vector2) -> void:
 func _slider(pos: Vector2, min_v: float, max_v: float, value: float) -> HSlider:
 	var s := HSlider.new()
 	s.position = pos
-	s.custom_minimum_size = Vector2(150, 22)
-	s.size = Vector2(150, 22)
+	s.custom_minimum_size = Vector2(136, 18)
+	s.size = Vector2(136, 18)
 	s.min_value = min_v
 	s.max_value = max_v
 	s.step = 1.0

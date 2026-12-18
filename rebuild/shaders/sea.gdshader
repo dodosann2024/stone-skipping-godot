@@ -176,8 +176,10 @@ void fragment() {
 	float ndl = clamp(dot(nw, normalize(vec3(0.45, 0.82, 0.28))) * 0.5 + 0.5, 0.0, 1.0);
 	col *= mix(0.68, 1.12, ndl);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	vec3 sky = vec3(0.82, 0.89, 0.90);
-	col = mix(col, sky, fres * 0.16);
+	// A low throw eye is nearly grazing. A pale sky reflection turns the
+	// whole lane to milk. Reflect a blue, and only a little of it.
+	vec3 sky = vec3(0.45, 0.70, 0.78);
+	col = mix(col, sky, fres * 0.05);
 	col = mix(col, vec3(0.06, 0.12, 0.22), night_k * 0.72);
 
 	float foam = 0.0;
@@ -222,20 +224,21 @@ void fragment() {
 	col = ripple_at(ripple5, p, t, col);
 	col = skim_wake(p, t, col);
 
-	// Far water eases into the sky horizon so the mesh edge never reads as a cut.
-	// The skip water stays blue: the blend starts well past a throw from the tee.
+	// Near and mid water stay deep turquoise through the skip lane.
+	// Haze is 0 until 90 m, then meets the sky only between 90 m and 220 m.
 	float cam_d = length((wpos - CAMERA_POSITION_WORLD).xz);
-	float haze_k = smoothstep(34.0, 72.0, cam_d);
-	haze_k = haze_k * haze_k;
+	float haze_k = smoothstep(90.0, 220.0, cam_d);
 	col = mix(col, horizon_color, haze_k);
 
 	// Opaque past the shoreline so a terrain tile cannot show through as a hard rectangle.
+	// The skip water stays opaque. Only the mesh edge, past the colour blend, dissolves.
 	float alpha = mix(0.8, 0.98, smoothstep(0.0, 1.4, max(d, 0.0)));
 	alpha = clamp(alpha + foam * 0.15, 0.0, 1.0);
-	float edge = smoothstep(64.0, 108.0, cam_d);
+	float edge = smoothstep(210.0, 255.0, cam_d);
 	alpha *= (1.0 - edge);
 	ALBEDO = col;
 	ALPHA = alpha;
-	ROUGHNESS = mix(0.12, 0.62, foam);
-	SPECULAR = 0.5;
+	// 0.12 roughness mirrored the sun into a white sheet from the 8° throw eye.
+	ROUGHNESS = mix(0.48, 0.72, foam);
+	SPECULAR = 0.16;
 }
