@@ -1242,8 +1242,10 @@ func _process(_delta: float) -> void:
 		var eye := cam.global_position
 		for i in _lod_full.size():
 			var far := eye.distance_to(_lod_full[i].global_position) > _lod_distance[i]
-			_lod_full[i].visible = not far
-			_lod_far[i].visible = far
+			if _lod_full[i].visible == far:
+				_lod_full[i].visible = not far
+			if _lod_far[i].visible != far:
+				_lod_far[i].visible = far
 	var t := Time.get_ticks_msec() / 1000.0
 	for flame in _flames:
 		var s := 0.85 + 0.2 * sin(t * 11.0) + 0.08 * sin(t * 23.0)

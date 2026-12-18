@@ -24,6 +24,7 @@ var _swing_dist_from := 6.0
 var _swing_t := 1.0
 var _swung_flip := false
 var _near_sphere: SphereShape3D
+var _still := 0.0
 
 
 func _ready() -> void:
@@ -59,6 +60,7 @@ func _process(delta: float) -> void:
 	_was_looking = looking
 	if looking:
 		_ahead_for = 0.0
+		_still = 0.0
 	var want := Constants.CAM_DIST
 	var ahead := _ahead_for > 0.0 and not looking and framing == ""
 	if ahead:
@@ -88,16 +90,23 @@ func _process(delta: float) -> void:
 			want = goal
 			yaw = aim_yaw
 	elif ahead:
-		yaw = lerp_angle(yaw, _ahead_yaw(), 1.0 - exp(-delta * 5.5))
+		_still = 0.0
+		yaw = lerp_angle(yaw, _ahead_yaw(), 1.0 - exp(-delta * 3.6))
 	elif follow and not looking and player.speed > 0.25:
+		_still = 0.0
 		var err := absf(angle_difference(yaw, player.face_yaw))
 		var rate := lerpf(2.4, 7.0, clampf(err / 1.1, 0.0, 1.0))
 		yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * rate))
+	elif follow and not looking and framing == "" and not ahead:
+		# After the feet stop, ease back behind him. A held orbit still owns the yaw.
+		_still += delta
+		if _still > 0.50:
+			yaw = lerp_angle(yaw, player.face_yaw, 1.0 - exp(-delta * 1.7))
 	# While a finger is orbiting, the drag owns the pitch. Easing back to 35
 	# in the same frame eats the drag.
 	if not looking:
 		var pitch_goal := deg_to_rad(40.0) if hold_pitch else Constants.CAM_PITCH
-		pitch = lerpf(pitch, pitch_goal, 1.0 - exp(-delta * 2.2))
+		pitch = lerpf(pitch, pitch_goal, 1.0 - exp(-delta * 2.8))
 	pitch = clampf(pitch, deg_to_rad(30.0), deg_to_rad(40.0))
 	var chest := _chest()
 	var arm := _arm_dir()
@@ -138,6 +147,10 @@ func _process(delta: float) -> void:
 		pos = _off_prop(chest, pos)
 		pos = _keep_clear(chest, pos)
 		pos = _outside_boy(chest, pos)
+	if not rest_view:
+		pos = _outside_boy(chest, pos)
+	if pos.y < 1.22:
+		pos.y = 1.22
 	# The Camera3D stays at the rig origin. A leftover local offset is how the
 	# eye ended up inside the hat.
 	cam.position = Vector3.ZERO

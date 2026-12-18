@@ -70,7 +70,6 @@ func _fade_one(mat: Material, a: float) -> void:
 	if a > 0.98:
 		std.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	else:
-		# Hash dither keeps the depth, so the slats do not glass over a second copy.
-		std.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
-		std.alpha_hash_scale = 1.0
+		# Smooth fade. Alpha never drops under the floor, and no pixel is hashed out.
+		std.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		std.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_OFF

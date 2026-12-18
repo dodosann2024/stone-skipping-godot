@@ -1,0 +1,101 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL
+Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.
+BOY_CLIPS idle=idle walk=walk run=run n=19
+CLIP_AUTHOR bench_lie lounger_lie throw_stand throw_crouch
+MARK bench 3.20 2.20
+MARK tee 0.15 -27.48
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+PROFILE frame_ms=142.02 p50=129.65 p95=140.00 max=142.02 proc_ms=275.23 phys_ms=0.28 vis_dc=49 vis_prim=66808 sh_dc=0 sh_prim=4999
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+NAV 0.00 -28.58 0.000 1.000 stick 0.00 0.00
+NAV -0.00 -28.00 0.000 1.000 stick 0.00 -0.52
+PROFILE frame_ms=127.18 p50=132.29 p95=142.02 max=144.38 proc_ms=333.92 phys_ms=1.54 vis_dc=53 vis_prim=67832 sh_dc=0 sh_prim=4999
+NAV -0.00 -27.16 0.000 1.000 stick 0.00 -1.00
+NAV 0.00 -24.90 -0.000 1.000 stick 0.00 -1.00
+NAV 0.00 -23.77 -0.000 1.000 stick 0.00 0.00
+NAV 0.00 -23.77 0.000 1.000 stick 0.00 0.00
+NAV 0.00 -23.77 0.194 0.981 stick 0.00 0.00
+NAV 0.00 -23.77 0.266 0.964 stick 0.00 0.00
+PROFILE frame_ms=138.30 p50=132.81 p95=142.82 max=146.51 proc_ms=347.99 phys_ms=0.38 vis_dc=99 vis_prim=71538 sh_dc=0 sh_prim=4999
+NAV 0.00 -23.77 0.013 1.000 stick 0.00 0.00
+NAV 0.00 -23.77 0.212 0.977 stick 0.00 0.00
+NAV 0.00 -23.77 0.397 0.918 stick 0.00 0.00
+NAV 0.00 -23.77 0.006 1.000 stick 0.00 0.00
+NAV 0.00 -23.50 0.000 1.000 stick -0.01 -1.00
+NAV 0.03 -21.27 -0.005 1.000 stick -0.02 -1.00
+PROFILE frame_ms=131.45 p50=132.99 p95=142.82 max=148.01 proc_ms=307.62 phys_ms=1.27 vis_dc=87 vis_prim=72566 sh_dc=0 sh_prim=4999
+NAV 0.05 -18.82 -0.010 1.000 stick -0.02 -1.00
+NAV 0.09 -16.37 0.012 1.000 stick 0.00 -1.00
+NAV 0.11 -13.92 0.011 1.000 stick -0.00 -1.00
+NAV 0.14 -11.56 0.011 1.000 stick 0.00 -1.00
+NAV 0.17 -9.18 0.011 1.000 stick 0.00 -1.00
+PROFILE frame_ms=133.62 p50=133.02 p95=144.23 max=148.40 proc_ms=312.58 phys_ms=1.62 vis_dc=35 vis_prim=64836 sh_dc=0 sh_prim=4999
+NAV 0.19 -6.78 0.008 1.000 stick -0.00 -1.00
+NAV 0.44 -5.65 0.236 0.972 stick -0.10 -0.99
+NAV 1.19 -3.62 0.336 0.942 stick 0.01 -1.00
+NAV 1.94 -1.44 0.326 0.945 stick -0.00 -1.00
+NAV 2.60 0.73 0.373 0.928 stick -0.01 -1.00
+NAV 2.92 1.48 0.381 0.925 stick 0.00 0.00
+PROFILE frame_ms=140.15 p50=133.07 p95=144.30 max=149.70 proc_ms=243.38 phys_ms=0.60 vis_dc=12 vis_prim=55324 sh_dc=0 sh_prim=4999
+NAV 2.98 1.80 0.485 0.874 stick 0.00 0.00
+NAV 3.20 2.98 0.553 -0.833 stick 0.00 0.00
+NAV 3.20 2.98 0.116 -0.993 stick 0.00 0.00
+NAV 3.20 2.98 0.019 -1.000 stick 0.00 0.00
+NAV 3.20 2.68 0.003 -1.000 stick 0.00 0.00
+SIT_READY
+CAM_SWING
+CAM_FRONT
+NAV 3.20 2.65 -0.000 -1.000 stick 0.00 0.00
+PROFILE frame_ms=131.73 p50=133.02 p95=144.38 max=149.70 proc_ms=321.29 phys_ms=0.26 vis_dc=76 vis_prim=71976 sh_dc=0 sh_prim=9998
+NAV 3.20 2.70 -0.000 -1.000 stick 0.00 0.00
+NAV 2.84 2.22 0.154 -0.988 stick 0.00 0.00
+NAV 2.84 2.22 0.153 -0.988 stick 0.00 0.00
+NAV 2.84 2.22 0.127 -0.992 stick 0.00 0.00
+NAV 2.84 2.22 0.143 -0.990 stick 0.00 0.00
+PROFILE frame_ms=135.79 p50=132.99 p95=144.77 max=149.70 proc_ms=299.37 phys_ms=0.24 vis_dc=50 vis_prim=70976 sh_dc=0 sh_prim=9998
+ERROR: Animation not found: "".
+   at: get_animation (scene/animation/animation_mixer.cpp:411)
+NAV 2.84 2.22 0.150 -0.989 stick 0.00 0.00
+ERROR: Animation not found: "".
+   at: get_animation (scene/animation/animation_mixer.cpp:411)
+ERROR: Animation not found: "".
+   at: get_animation (scene/animation/animation_mixer.cpp:411)
+ERROR: Animation not found: "".
+   at: get_animation (scene/animation/animation_mixer.cpp:411)
+ERROR: Animation not found: "".
+   at: get_animation (scene/animation/animation_mixer.cpp:411)
+ERROR: Animation not found: "".
+   at: get_animation (scene/animation/animation_mixer.cpp:411)
+ERROR: Animation not found: "".
+   at: get_animation (scene/animation/animation_mixer.cpp:411)
+NAV 2.84 2.29 0.150 -0.989 stick 0.00 0.00
+NAV 2.84 2.77 -0.000 -1.000 stick 0.00 0.00
+NAV 2.24 2.42 -0.283 -0.959 stick 0.05 -1.00
+NAV 1.69 0.10 -0.236 -0.972 stick -0.00 -1.00
+NAV 1.14 -2.14 -0.237 -0.971 stick 0.00 -1.00
+PROFILE frame_ms=130.19 p50=132.92 p95=144.97 max=149.70 proc_ms=305.26 phys_ms=1.77 vis_dc=88 vis_prim=76094 sh_dc=0 sh_prim=4999
+NAV 0.60 -4.38 -0.237 -0.971 stick 0.00 -1.00
+NAV 0.46 -5.80 -0.028 -1.000 stick 0.01 -1.00
+NAV 0.42 -8.12 -0.013 -1.000 stick -0.00 -1.00
+NAV 0.38 -10.52 -0.014 -1.000 stick 0.00 -1.00
+NAV 0.35 -12.91 -0.014 -1.000 stick -0.00 -1.00
+PROFILE frame_ms=119.95 p50=133.07 p95=144.97 max=149.70 proc_ms=317.35 phys_ms=1.52 vis_dc=45 vis_prim=69808 sh_dc=0 sh_prim=4999
+NAV 0.32 -15.32 -0.014 -1.000 stick -0.00 -1.00
+NAV 0.28 -17.77 -0.014 -1.000 stick -0.00 -1.00
+NAV 0.25 -20.23 -0.014 -1.000 stick -0.00 -1.00
+NAV 0.22 -22.68 -0.014 -1.000 stick -0.00 -1.00
+NAV 0.18 -25.13 -0.014 -1.000 stick -0.00 -1.00
+NAV 0.15 -27.44 -0.014 -1.000 stick 0.00 0.00
+PROFILE frame_ms=139.50 p50=133.14 p95=144.99 max=149.70 proc_ms=222.26 phys_ms=1.41 vis_dc=15 vis_prim=53398 sh_dc=0 sh_prim=4999
+NAV 0.15 -27.49 -0.014 -1.000 stick 0.00 0.00
+NAV 0.15 -27.49 -0.014 -1.000 stick 0.00 0.00
+NAV 0.15 -27.49 -0.014 -1.000 stick 0.00 0.00
+NAV 0.15 -27.49 -0.001 -1.000 stick 0.00 0.00
+NAV 0.15 -27.49 -0.000 -1.000 stick 0.00 0.00
+NAV 0.15 -27.49 -0.000 -1.000 stick 0.00 0.00
+PROFILE frame_ms=123.29 p50=133.07 p95=144.99 max=149.70 proc_ms=221.12 phys_ms=0.45 vis_dc=14 vis_prim=53386 sh_dc=0 sh_prim=4999
+NAV 0.15 -27.49 -0.000 -1.000 stick 0.00 0.00
+NAV 0.15 -27.49 -0.000 -1.000 stick 0.00 0.00
+NAV 0.15 -27.49 -0.000 -1.000 stick 0.00 0.00
