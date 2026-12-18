@@ -25,7 +25,8 @@ func _ready() -> void:
 	_barrel(Vector3(-1.15, 0.0, shore_z + 1.2))
 	_barrel(Vector3(1.55, 0.0, ends.y + 2.4))
 	_barrel(Vector3(-1.7, 0.0, ends.y + 2.15))
-	_coil(Vector3(1.15, 0.0, ends.y + 1.7))
+	# Off the tee. On the planks this coil read as a twig from both cameras.
+	_coil(Vector3(3.55, 0.08, ends.y + 0.45))
 	_sign(Vector3(-1.6, 0.0, shore_z + 0.8))
 	_lighthouse(Vector3(8.5, 0.0, 6.5))
 	_bench(Vector3(3.2, 0.0, 2.2))
@@ -63,7 +64,8 @@ func _ready() -> void:
 	_barrel(Vector3(4.8, 0.0, shore_z + 3.4))
 	_barrel(Vector3(1.25, 0.0, shore_z - 0.35))
 	_barrel(Vector3(-1.35, 0.0, shore_z + 0.45))
-	_rope(Vector3(2.35, 0.32, ends.y + 0.4), Vector3(1.05, 0.55, ends.y + 5.4))
+	# Beside the tee, in the water. The old line crossed the walking boards.
+	_rope(Vector3(3.35, 0.16, ends.y + 0.2), Vector3(3.2, 0.22, ends.y + 2.4))
 	_reeds(shore_z)
 	_garden(ends)
 	_grass(Vector3(1.8, 0.0, shore_z + 3.2))
@@ -75,6 +77,7 @@ func _ready() -> void:
 		var flame := item.get_node_or_null("Flame") as MeshInstance3D
 		if flame != null:
 			_flames.append(flame)
+	_pier_audit()
 
 
 func _palm(at: Vector3, height: float, lean: float = 0.0, frond_len: float = 1.7) -> void:
@@ -82,14 +85,7 @@ func _palm(at: Vector3, height: float, lean: float = 0.0, frond_len: float = 1.7
 	var root := Fadable.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := 8
-	for i in rings:
-		var t0 := float(i) / float(rings)
-		var t1 := float(i + 1) / float(rings)
-		var y := height * (t0 + t1) * 0.5
-		var r := lerpf(0.22, 0.11, t0)
-		var col := Color(0.55, 0.46, 0.36) if i % 2 == 0 else Color(0.42, 0.34, 0.26)
-		_cylinder(st, Vector3(0, y, 0), r, height / float(rings) * 1.05, col, 7)
+	_smooth_trunk(st, height, 0.24, 0.11)
 	var crown := Vector3(0, height - 0.05, 0)
 	for i in 8:
 		var ang := TAU * float(i) / 8.0 + 0.2
@@ -98,7 +94,7 @@ func _palm(at: Vector3, height: float, lean: float = 0.0, frond_len: float = 1.7
 		_frond(st, crown, dir, frond_len, col)
 	_sphere(st, crown + Vector3(0.15, -0.15, 0.1), 0.09, Color(0.45, 0.32, 0.16))
 	_sphere(st, crown + Vector3(-0.12, -0.2, -0.08), 0.08, Color(0.40, 0.28, 0.14))
-	st.generate_normals()
+	# Normals are already set. generate_normals() would flatten the trunk.
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = _mat(Color(1, 1, 1))
@@ -317,7 +313,8 @@ func _bench(at: Vector3) -> void:
 		var x := -0.62 + float(i) * 0.18
 		_box(st, Vector3(x, 0.42, 0.02), Vector3(0.12, 0.035, 0.46), wood.lightened(0.04) if i % 2 == 0 else wood)
 	_box(st, Vector3(0.0, 0.4, -0.18), Vector3(1.45, 0.05, 0.045), leg)
-	_box(st, Vector3(0.0, 0.4, 0.22), Vector3(1.45, 0.05, 0.045), leg)
+	# Low and forward of the lap. The old beam at z=0.22 cut the shorts.
+	_box(st, Vector3(0.0, 0.32, 0.36), Vector3(1.45, 0.045, 0.04), leg)
 	for i in 3:
 		_box(st, Vector3(0.0, 0.56 + float(i) * 0.08, -0.26), Vector3(1.4, 0.04, 0.04), wood)
 	st.generate_normals()
@@ -521,18 +518,55 @@ func _box(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
 
 
 func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() < 1e-10:
+		n = Vector3.UP
+	else:
+		n = n.normalized()
+	for p in [a, b, c, b, d, c]:
+		st.set_normal(n)
+		st.set_color(col)
+		st.add_vertex(p)
+
+
+func _smooth_trunk(st: SurfaceTool, height: float, r0: float, r1: float) -> void:
+	var rings := 12
+	var sides := 16
+	var grid: Array = []
+	for i in rings + 1:
+		var t := float(i) / float(rings)
+		var y := height * t
+		var wobble := 1.0 + 0.04 * sin(t * 18.0 + 0.6) + 0.018 * sin(t * 7.0)
+		var r := lerpf(r0, r1, t) * wobble
+		var band := smoothstep(0.58, 0.9, 0.5 + 0.5 * sin(t * 28.0))
+		var bark := Color(0.50, 0.38, 0.26).lerp(Color(0.36, 0.26, 0.18), t * 0.45)
+		bark = bark.lerp(Color(0.30, 0.22, 0.15), band * 0.55)
+		var row: Array = []
+		for s in sides:
+			var a := TAU * float(s) / float(sides)
+			var p := Vector3(cos(a) * r, y, sin(a) * r)
+			var nrm := Vector3(cos(a), 0.14, sin(a)).normalized()
+			row.append([p, nrm, bark])
+		grid.append(row)
+	for i in rings:
+		for s in sides:
+			var s2 := (s + 1) % sides
+			var va: Array = grid[i][s]
+			var vb: Array = grid[i][s2]
+			var vc: Array = grid[i + 1][s]
+			var vd: Array = grid[i + 1][s2]
+			_corner(st, va[0], va[1], va[2])
+			_corner(st, vb[0], vb[1], vb[2])
+			_corner(st, vc[0], vc[1], vc[2])
+			_corner(st, vb[0], vb[1], vb[2])
+			_corner(st, vd[0], vd[1], vd[2])
+			_corner(st, vc[0], vc[1], vc[2])
+
+
+func _corner(st: SurfaceTool, p: Vector3, n: Vector3, col: Color) -> void:
+	st.set_normal(n)
 	st.set_color(col)
-	st.add_vertex(a)
-	st.set_color(col)
-	st.add_vertex(b)
-	st.set_color(col)
-	st.add_vertex(c)
-	st.set_color(col)
-	st.add_vertex(b)
-	st.set_color(col)
-	st.add_vertex(d)
-	st.set_color(col)
-	st.add_vertex(c)
+	st.add_vertex(p)
 
 
 func _cylinder(st: SurfaceTool, center: Vector3, radius: float, height: float, col: Color, sides: int) -> void:
@@ -600,7 +634,9 @@ func _cylinder_x(st: SurfaceTool, center: Vector3, radius: float, length: float,
 
 
 func _coil(at: Vector3) -> void:
-	at.y = Constants.DECK_Y + 0.04
+	var ends := IslandData.dock_ends()
+	var on_deck := absf(at.x) < 3.2 and at.z > ends.y - 0.5 and at.z < ends.x + 1.0
+	at.y = Constants.DECK_Y + 0.04 if on_deck else 0.08
 	var root := Fadable.new()
 	root.name = "Coil"
 	var st := SurfaceTool.new()
@@ -730,6 +766,8 @@ func _blooms(shore_z: float) -> void:
 		var p := Vector3(rng.randf_range(-4.5, 4.5), 0, shore_z + rng.randf_range(-0.4, 7.0))
 		if absf(p.x) < 1.15:
 			p.x += 1.4 if p.x >= 0.0 else -1.4
+		if _on_walk_planks(p.x, p.z):
+			continue
 		p.y = IslandData.height_at(p.x, p.z)
 		if p.y < 0.02:
 			continue
@@ -760,7 +798,7 @@ func _tufts(shore_z: float) -> void:
 	var spots: Array[Vector3] = []
 	for i in 70:
 		var p := Vector3(rng.randf_range(-3.2, 3.2), 0, shore_z + rng.randf_range(-0.2, 12.0))
-		if absf(p.x) < 0.7:
+		if absf(p.x) < 0.7 or _on_walk_planks(p.x, p.z):
 			continue
 		p.y = IslandData.height_at(p.x, p.z)
 		if p.y < 0.04:
@@ -792,6 +830,7 @@ func _pier_rail(ends: Vector2) -> void:
 
 func _post(at: Vector3) -> void:
 	var root := Fadable.new()
+	root.name = "Post"
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_cylinder(st, Vector3(0, 0.4, 0), 0.045, 0.8, Color(0.4, 0.28, 0.16), 5)
@@ -830,7 +869,7 @@ func _ground_cover(shore_z: float) -> void:
 	rng.seed = 11
 	for i in 28:
 		var p := Vector3(rng.randf_range(-8.0, 8.0), 0, shore_z + rng.randf_range(0.8, 8.0))
-		if absf(p.x) < 1.4 and p.z < shore_z + 2.0:
+		if (absf(p.x) < 1.4 and p.z < shore_z + 2.0) or _on_walk_planks(p.x, p.z):
 			continue
 		p.y = IslandData.height_at(p.x, p.z)
 		if p.y < 0.05:
@@ -1162,7 +1201,7 @@ func _beach_points(shore_z: float, count: int, seed_n: int, x0: float, x1: float
 	while spots.size() < count and guard < count * 8:
 		guard += 1
 		var p := Vector3(rng.randf_range(x0, x1), 0, shore_z + rng.randf_range(z0, z1))
-		if absf(p.x) < 1.7:
+		if absf(p.x) < 1.7 or _on_walk_planks(p.x, p.z):
 			continue
 		p.y = maxf(IslandData.height_at(p.x, p.z), 0.05)
 		spots.append(p)
@@ -1224,6 +1263,30 @@ func _place_multi(mesh: Mesh, spots: Array[Vector3], s0: float, s1: float) -> vo
 	mi.material_override = _mat(Color(1, 1, 1))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+func _on_walk_planks(x: float, z: float) -> bool:
+	var ends := IslandData.dock_ends()
+	var main := absf(x) <= 1.25 and z >= ends.y - 0.3 and z <= ends.x + 0.5
+	var tee := absf(x) <= 3.2 and z >= ends.y - 0.45 and z <= ends.y + 3.6
+	return main or tee
+
+
+func _pier_audit() -> void:
+	var top := Constants.DECK_Y
+	for item in items:
+		if item.mesh == null or item.mesh.mesh == null:
+			continue
+		var aabb: AABB = item.mesh.global_transform * item.mesh.get_aabb()
+		if aabb.size.y > 0.55:
+			continue
+		var c := aabb.get_center()
+		if not _on_walk_planks(c.x, c.z):
+			continue
+		var y0 := aabb.position.y
+		var y1 := y0 + aabb.size.y
+		if y0 < top + 0.06 and y1 > top - 0.02:
+			print("PIER_CLIP %s (%.2f, %.2f, %.2f)" % [item.name, c.x, c.y, c.z])
 
 
 func lod_count() -> int:

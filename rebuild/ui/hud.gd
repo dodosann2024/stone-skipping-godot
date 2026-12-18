@@ -57,7 +57,8 @@ func _ready() -> void:
 	up_btn = _button("起来", Vector2(250, 444))
 	up_btn.visible = false
 	up_btn.pressed.connect(_on_btn.bind("起来"))
-	banner = _label("", Vector2(16, 196), 18)
+	# Below the debug panel and its copy button. The right-hand buttons start at x=250.
+	banner = _label("", Vector2(16, 274), 18)
 	sound_tip = _label("若无声，请关闭侧面静音开关", Vector2(16, 92), 13)
 	sound_tip.visible = false
 	banner.size = Vector2(210, 28)
@@ -74,6 +75,14 @@ func _with_cjk(font: Font) -> Font:
 	if not ff.fallbacks.has(fb):
 		ff.fallbacks.append(fb)
 	return ff
+
+
+func place_stand(lying: bool) -> void:
+	# Lying puts the hat on the right. The stand button stays off the face.
+	if lying:
+		up_btn.position = Vector2(16, 620)
+	else:
+		up_btn.position = Vector2(250, 444)
 
 
 func _on_btn(name: String) -> void:

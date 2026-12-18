@@ -78,9 +78,11 @@ void fragment() {
 		float wet = (1.0 - smoothstep(0.0, 0.22, hab)) * smoothstep(-1.4, 0.2, d);
 		c = mix(c, vec3(0.42, 0.38, 0.28), clamp(wet, 0.0, 1.0) * 0.8);
 		if (cheap < 0.5) {
-			float fq = fwidth(p.x * 48.0);
-			float grain = (hash12(floor(p * 48.0)) - 0.5) * (1.0 - smoothstep(0.35, 1.4, fq));
-			c *= 1.0 + grain * 0.22 + (vnoise(p * 8.0) - 0.5) * 0.10;
+			// Smooth scales only. floor() made a square cell the close camera read as pixels.
+			float fq = fwidth(p.x);
+			float fine = (vnoise(p * 14.0) - 0.5) * (1.0 - smoothstep(0.015, 0.07, fq));
+			float mid = vnoise(p * 4.5) - 0.5;
+			c *= 1.0 + fine * 0.18 + mid * 0.14;
 			float cyc = fract(t * 0.105 + vnoise(p * 0.18) * 0.6);
 			float rim = exp(-pow(hab / 0.08, 2.0)) * (1.0 - smoothstep(0.2, 0.55, cyc));
 			rim *= lace(p * 3.5 + vec2(t * 0.05, 0.0), 0.15);
@@ -91,6 +93,12 @@ void fragment() {
 		rough = mix(0.94, 0.32, clamp(wet, 0.0, 1.0));
 	}
 	c = mix(c, vec3(0.09, 0.14, 0.16), night_k);
+	if (!wood) {
+		// A soft slope change so the grass reads as a surface, not a painted sheet.
+		float bu = vnoise(p * 3.4) - 0.5;
+		float bv = vnoise(p * 3.4 + vec2(6.1, 2.7)) - 0.5;
+		NORMAL = normalize(NORMAL + vec3(bu, 0.0, bv) * 0.38);
+	}
 	ALBEDO = c;
 	ROUGHNESS = rough;
 	EMISSION = vec3(0.08, 0.12, 0.14) * night_k;
