@@ -263,6 +263,9 @@ func place_stand(lying: bool) -> void:
 
 
 func _on_btn(name: String) -> void:
+	# Stick motion and a screen tap already hide the pill. A HUD button did not,
+	# so the throw stills kept the idle text. Any of these buttons clears it.
+	dismiss_hints()
 	emit_signal("action", name)
 
 

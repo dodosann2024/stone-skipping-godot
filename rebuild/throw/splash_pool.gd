@@ -11,14 +11,11 @@ var _ci := 0
 
 
 func _ready() -> void:
-	var drop_mesh := SphereMesh.new()
-	drop_mesh.radius = 0.04
-	drop_mesh.height = 0.09
-	drop_mesh.radial_segments = 6
-	drop_mesh.rings = 3
+	# One shared arc. The pool is built and flashed at boot, so the first skip does not hitch.
+	var drop_mesh := _drop_mesh()
 	var crown_mesh := _crown_mesh()
 	for i in 36:
-		_drops.append(_hide(_node(drop_mesh, Color(0.93, 0.98, 1.0, 0.0), true)))
+		_drops.append(_hide(_node(drop_mesh, Color(0.90, 0.98, 1.0, 0.0), true, true)))
 	for i in 6:
 		var crown := _hide(_node(crown_mesh, Color(0.95, 0.99, 1.0, 0.0), true))
 		var mat := crown.material_override as StandardMaterial3D
@@ -41,7 +38,15 @@ func flash(at: Vector3) -> void:
 	for i in nodes.size():
 		var node := nodes[i]
 		node.visible = true
-		node.global_position = at + Vector3(0.02 * float(i), 0.02, 0.0)
+		node.global_position = at + Vector3(0.05 * float(i) - 0.05, 0.0, 0.0)
+		if i < 2:
+			# Large enough, facing the lens, so the additive arc compiles before the first skip.
+			node.scale = Vector3(4.0, 4.0, 4.0)
+			node.set_meta("life", 1.4)
+			node.set_meta("born", 1.4)
+			node.set_meta("vel", Vector3(0.0, 0.2, 0.0))
+			node.set_meta("base_s", node.scale)
+			_face_drop(node, Vector3(0.2, 0.45, -1.0))
 
 
 func hush() -> void:
@@ -71,7 +76,7 @@ func burst(at: Vector3, plunk: bool, travel: Vector3 = Vector3(0, 0, -1), power:
 		var drop := _take(_drops, _di)
 		_di = (_di + 1) % _drops.size()
 		var u := float(i) / float(maxi(n - 1, 1))
-		var ang := lerpf(-1.2, 1.2, u)
+		var ang := lerpf(-1.35, 1.35, u)
 		if plunk:
 			ang = TAU * u
 		var lift := lerpf(2.1, 4.2, absf(sin(float(i) * 1.7))) * lerpf(0.72, 1.0, k)
@@ -90,15 +95,17 @@ func burst(at: Vector3, plunk: bool, travel: Vector3 = Vector3(0, 0, -1), power:
 		drop.set_meta("mist", mist)
 		var mat := drop.material_override as StandardMaterial3D
 		if mat != null:
-			mat.albedo_color = Color(0.94, 0.98, 1.0, 0.28) if mist else Color(0.98, 1.0, 1.0, 0.96)
-		var out := 0.05 + 0.03 * float(i % 3)
-		drop.global_position = at + dir * out + side * sin(ang) * 0.05 + Vector3(0, 0.08, 0)
+			# Sea-foam white with an ice-blue tint. Additive, so overlaps stay bright.
+			mat.albedo_color = Color(0.86, 0.96, 1.0, 0.38) if mist else Color(0.96, 0.99, 1.0, 0.92)
+		var out := 0.09 + 0.04 * float(i % 4)
+		drop.global_position = at + dir * out + side * sin(ang) * 0.09 + Vector3(0, 0.07, 0)
 		if mist:
-			drop.scale = Vector3(1.2, 0.9, 1.2) * lerpf(0.8, 1.0, k)
+			drop.scale = Vector3(0.85, 0.7, 1.05) * lerpf(0.8, 1.0, k)
 		else:
-			# Small bright beads. Distance scaling in _step_drop keeps the far ones countable.
-			drop.scale = Vector3(lerpf(0.7, 1.0, k), lerpf(1.05, 1.45, k), lerpf(0.7, 1.0, k))
+			# Thin bright arcs. Wider than a hair, still not a disc.
+			drop.scale = Vector3(lerpf(0.95, 1.2, k), lerpf(0.9, 1.1, k), lerpf(1.15, 1.45, k))
 		drop.set_meta("base_s", drop.scale)
+		_face_drop(drop, vel)
 
 
 func _crown(at: Vector3, dir: Vector3, side: Vector3, k: float, plunk: bool) -> void:
@@ -156,16 +163,20 @@ func _step_drop(drop: MeshInstance3D, delta: float) -> void:
 	var reach := 1.0
 	if cam != null:
 		var dist := drop.global_position.distance_to(cam.global_position)
-		# A few pixels at the bounce. Capped so six skips do not merge into a cone.
-		reach = clampf(dist * 0.16, 1.25, 3.4)
-	drop.scale = base * reach
+		# A little larger far away, still a streak. The old 3.4 cap turned them into discs.
+		reach = clampf(dist * 0.065, 0.95, 1.7)
+	drop.scale = Vector3(base.x * reach, base.y * reach, base.z * lerpf(0.85, reach, 0.35))
+	_face_drop(drop, vel)
 	var mat := drop.material_override as StandardMaterial3D
 	if mat != null:
 		var u := 1.0 - clampf(life / maxf(born, 0.001), 0.0, 1.0)
 		var mist := bool(drop.get_meta("mist", false))
 		var c := mat.albedo_color
-		var peak := 0.32 if mist else 0.96
-		c.a = clampf((1.0 - smoothstep(0.45, 1.0, u)) * peak, 0.0, peak)
+		var peak := 0.42 if mist else 0.95
+		c.a = clampf((1.0 - smoothstep(0.35, 1.0, u)) * peak, 0.0, peak)
+		c.r = 0.90
+		c.g = 0.98
+		c.b = 1.0
 		mat.albedo_color = c
 	if life <= 0.0 or drop.global_position.y < WATER_Y - 0.01:
 		_hide(drop)
@@ -195,6 +206,56 @@ func _step_crown(crown: MeshInstance3D, delta: float) -> void:
 		mat.albedo_color = c
 	if life <= 0.0:
 		_hide(crown)
+
+
+func _drop_mesh() -> ArrayMesh:
+	# A short radial arc. Bright along the core, soft at the tips and the edges.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 6
+	var pts: Array[Vector3] = []
+	var cols: Array[Color] = []
+	for s in steps + 1:
+		var t := float(s) / float(steps)
+		var z := lerpf(-0.02, 0.42, t)
+		var y := sin(t * PI) * 0.07
+		pts.append(Vector3(0.0, y, z))
+		var along := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.7, 1.0, t))
+		cols.append(Color(0.93, 0.99, 1.0, along))
+	var half_w := 0.034
+	for s in steps:
+		var t0 := float(s) / float(steps)
+		var t1 := float(s + 1) / float(steps)
+		var w0 := maxf(half_w * sin(maxf(t0, 0.04) * PI), 0.0025)
+		var w1 := maxf(half_w * sin(maxf(t1, 0.04) * PI), 0.0025)
+		var mid0: Vector3 = pts[s]
+		var mid1: Vector3 = pts[s + 1]
+		var a0 := mid0 + Vector3(-w0, 0.0, 0.0)
+		var b0 := mid0 + Vector3(w0, 0.0, 0.0)
+		var a1 := mid1 + Vector3(-w1, 0.0, 0.0)
+		var b1 := mid1 + Vector3(w1, 0.0, 0.0)
+		var c0: Color = cols[s]
+		var c1: Color = cols[s + 1]
+		var e0 := Color(c0.r, c0.g, c0.b, c0.a * 0.28)
+		var e1 := Color(c1.r, c1.g, c1.b, c1.a * 0.28)
+		_quad(st, a0, mid0, a1, mid1, e0, c0, e1, c1)
+		_quad(st, mid0, b0, mid1, b1, c0, e0, c1, e1)
+	st.generate_normals()
+	return st.commit()
+
+
+func _face_drop(drop: MeshInstance3D, vel: Vector3) -> void:
+	var fwd := vel
+	if fwd.length_squared() < 0.04:
+		fwd = Vector3(0.0, 1.0, 0.0)
+	fwd = fwd.normalized()
+	var side := Vector3.UP.cross(fwd)
+	if side.length_squared() < 1e-6:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var up := fwd.cross(side).normalized()
+	var basis := Basis(side, up, fwd).scaled(drop.scale)
+	drop.global_transform = Transform3D(basis, drop.global_position)
 
 
 func _crown_mesh() -> ArrayMesh:
@@ -260,7 +321,7 @@ func _take(pool: Array[MeshInstance3D], i: int) -> MeshInstance3D:
 	return node
 
 
-func _node(mesh: Mesh, col: Color, alpha: bool) -> MeshInstance3D:
+func _node(mesh: Mesh, col: Color, alpha: bool, additive: bool = false) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	var mat := StandardMaterial3D.new()
@@ -268,6 +329,12 @@ func _node(mesh: Mesh, col: Color, alpha: bool) -> MeshInstance3D:
 	if alpha:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	if additive:
+		# Overlapping alpha discs went muddy gray. Add keeps the spray white-blue.
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = false
 	mat.albedo_color = col
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
