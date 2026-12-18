@@ -87,7 +87,10 @@ func _pebble(skel: Skeleton3D) -> void:
 func _process(_delta: float) -> void:
 	if pebble == null or arm == null or skel == null:
 		return
-	if not arm.playing or arm.phase >= 0.58:
+	var showing: bool = arm.armed or (arm.playing and arm.phase < 0.58)
+	if showing:
+		arm.place_pebble(skel, pebble)
+	else:
 		pebble.visible = false
 
 
@@ -103,11 +106,16 @@ func hold_speed() -> void:
 func note_action(busy: bool, crouch_on: bool, gait_speed: float) -> void:
 	if posture != null:
 		var throwing: bool = arm != null and arm.playing
+		var stance: bool = arm != null and arm.armed
 		var lying: bool = rest != null and str(rest.mode) != ""
-		posture.blocked = busy or throwing or lying
+		posture.blocked = busy or throwing or lying or stance
 		posture.crouch_want = crouch_on and not posture.blocked
 		posture.gait = clampf(gait_speed / Constants.WALK_SPEED, 0.0, 1.6)
-	if ik == null or busy or (arm != null and arm.playing):
+	var stance_on: bool = arm != null and (arm.playing or arm.armed)
+	if ik == null or busy:
+		return
+	if stance_on:
+		ik.both_down = true
 		return
 	ik.both_down = crouch_on and gait_speed < 0.08
 

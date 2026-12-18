@@ -16,10 +16,18 @@ var up_btn: Button
 var banner: Label
 var sound_tip: Label
 var aim_box: Control
+var aim_panel: Panel
+var frame_btn: Button
 var yaw_slider: HSlider
 var elev_slider: HSlider
 var power_slider: HSlider
+var yaw_value: Label
+var elev_value: Label
+var power_value: Label
 var _font: Font
+var _right: VBoxContainer
+var _aim_rect_noted := false
+var _hud_logged := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -27,47 +35,60 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = _with_cjk(load("res://assets/ui.otf") as Font)
 	title = _label("海岛打水漂", Vector2(16, 12), 22)
-	var frame_btn := _button("帧时间", Vector2(250, 620))
-	frame_btn.custom_minimum_size = Vector2(124, 36)
-	frame_btn.pressed.connect(_on_btn.bind("帧时间"))
+	_pin_top_left(title, 16, 12, 200, 32)
 	record = _label("最高纪录：弹跳 0 次 · 最远 0.0 米", Vector2(16, 40), 14)
+	_pin_top_left(record, 16, 40, 280, 22)
 	hint = _label("左下摇杆走路，推到底就跑 · 拖屏幕转视角\n打水漂要去码头尽头", Vector2(16, 760), 15)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hint.offset_top = -78
-	hint.offset_bottom = -16
-	hint.offset_left = 12
-	hint.offset_right = -12
+	# Above the joystick (center 90px up, capture to 196px up) and left of the frame button.
+	_anchor(hint, Control.PRESET_BOTTOM_WIDE, 16, -248, -150, -196)
+	_right = VBoxContainer.new()
+	_right.name = "RightRail"
+	_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_right.add_theme_constant_override("separation", 8)
+	add_child(_right)
+	# Code-created controls default to position layout, which treats a negative
+	# offset as a negative coordinate. Anchors have to be set explicitly or the
+	# rail sits off the left edge on every phone.
+	_anchor(_right, Control.PRESET_TOP_RIGHT, -136, 16, -12, 480)
+	_right.grow_vertical = Control.GROW_DIRECTION_END
 	var names := ["观景", "固定视角", "声音：开", "夜晚"]
 	for i in names.size():
-		var b := _button(names[i], Vector2(250, 16 + i * 52))
+		var b := _rail_button(names[i])
 		if names[i] == "夜晚":
 			night_btn = b
 		elif names[i].begins_with("声音"):
 			sound_btn = b
 		b.pressed.connect(_on_btn.bind(names[i]))
-	throw_btn = _button("打水漂", Vector2(250, 236))
+	throw_btn = _rail_button("打水漂")
 	throw_btn.visible = false
 	throw_btn.pressed.connect(_on_btn.bind("打水漂"))
-	pose_btn = _button("半蹲", Vector2(250, 288))
+	pose_btn = _rail_button("半蹲")
 	pose_btn.visible = false
 	pose_btn.pressed.connect(_on_btn.bind("半蹲"))
-	sit_btn = _button("坐下", Vector2(250, 340))
+	sit_btn = _rail_button("坐下")
 	sit_btn.visible = false
 	sit_btn.pressed.connect(_on_btn.bind("坐下"))
-	lie_btn = _button("躺下", Vector2(250, 392))
+	lie_btn = _rail_button("躺下")
 	lie_btn.visible = false
 	lie_btn.pressed.connect(_on_btn.bind("躺下"))
-	up_btn = _button("起来", Vector2(250, 444))
+	up_btn = _rail_button("起来")
 	up_btn.visible = false
 	up_btn.pressed.connect(_on_btn.bind("起来"))
-	# Below the debug panel and its copy button. The right-hand buttons start at x=250.
+	frame_btn = _button("帧时间", Vector2.ZERO)
+	frame_btn.custom_minimum_size = Vector2(124, 36)
+	_anchor(frame_btn, Control.PRESET_BOTTOM_RIGHT, -136, -52, -12, -16)
+	frame_btn.pressed.connect(_on_btn.bind("帧时间"))
 	banner = _label("", Vector2(16, 274), 18)
+	_pin_top_left(banner, 16, 196, 210, 28)
 	sound_tip = _label("若无声，请关闭侧面静音开关", Vector2(16, 92), 13)
 	sound_tip.visible = false
-	banner.size = Vector2(210, 28)
+	_anchor(sound_tip, Control.PRESET_BOTTOM_WIDE, 16, -286, -150, -258)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_aim_panel()
+	resized.connect(_fit_chrome)
+	get_viewport().size_changed.connect(_fit_chrome)
+	call_deferred("_fit_chrome")
 
 
 func _with_cjk(font: Font) -> Font:
@@ -83,41 +104,58 @@ func _with_cjk(font: Font) -> Font:
 
 
 func _aim_panel() -> void:
-	# Lower-left, above the stick. The stick's capture circle tops out about
-	# 196 px from the bottom; this panel ends 178 px up so a full run still lands.
+	# Upper left, under the record line. The box itself ignores touches so
+	# the joystick and the camera drag keep the rest of the screen.
 	aim_box = Control.new()
-	aim_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	aim_box.offset_left = 8.0
-	aim_box.offset_right = 156.0
-	aim_box.offset_top = -292.0
-	aim_box.offset_bottom = -178.0
-	aim_box.custom_minimum_size = Vector2(148, 114)
-	aim_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	aim_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	aim_box.visible = false
 	add_child(aim_box)
-	var panel := Panel.new()
-	panel.position = Vector2(0, 0)
-	panel.size = Vector2(148, 114)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anchor(aim_box, Control.PRESET_TOP_LEFT, 12, 78, 168, 186)
+	aim_panel = Panel.new()
+	aim_box.add_child(aim_panel)
+	_anchor(aim_panel, Control.PRESET_FULL_RECT, 0, 0, 0, 0)
+	aim_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.05, 0.1, 0.14, 0.72)
-	box.set_corner_radius_all(12)
-	box.set_content_margin_all(6)
-	panel.add_theme_stylebox_override("panel", box)
-	aim_box.add_child(panel)
-	_aim_label("方向", Vector2(8, 2))
-	yaw_slider = _slider(Vector2(6, 18), -35.0, 35.0, 0.0)
-	_aim_label("仰角", Vector2(8, 38))
-	elev_slider = _slider(Vector2(6, 54), -4.0, 14.0, 0.0)
-	_aim_label("力度", Vector2(8, 74))
-	power_slider = _slider(Vector2(6, 90), 62.0, 100.0, 100.0)
+	box.bg_color = Color(0.05, 0.12, 0.16, 0.78)
+	box.border_color = Color(0.72, 0.88, 0.94, 0.55)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(14)
+	aim_panel.add_theme_stylebox_override("panel", box)
+	_aim_label("方向", Vector2(8, 8))
+	yaw_value = _aim_value(Vector2(112, 8))
+	yaw_slider = _slider(Vector2(44, 8), -35.0, 35.0, 0.0)
+	_aim_label("仰角", Vector2(8, 40))
+	elev_value = _aim_value(Vector2(112, 40))
+	elev_slider = _slider(Vector2(44, 40), -4.0, 14.0, 0.0)
+	_aim_label("力度", Vector2(8, 72))
+	power_value = _aim_value(Vector2(108, 72))
+	power_slider = _slider(Vector2(44, 72), 62.0, 100.0, 100.0)
+	yaw_slider.value_changed.connect(func(_v: float) -> void: _refresh_aim())
+	elev_slider.value_changed.connect(func(_v: float) -> void: _refresh_aim())
+	power_slider.value_changed.connect(func(_v: float) -> void: _refresh_aim())
+	_refresh_aim()
 
 
 func show_aim(on: bool) -> void:
-	if aim_box == null or aim_box.visible == on:
+	if aim_box == null:
+		return
+	if aim_box.visible == on:
 		return
 	aim_box.visible = on
 	print("AIM_PANEL %d" % (1 if on else 0))
+	if on and not _aim_rect_noted:
+		_aim_rect_noted = true
+		var r := aim_box.get_global_rect()
+		print("AIM_RECT %.0f %.0f %.0f %.0f" % [r.position.x, r.position.y, r.size.x, r.size.y])
+
+
+func _refresh_aim() -> void:
+	if yaw_value != null and yaw_slider != null:
+		yaw_value.text = "%d°" % int(round(yaw_slider.value))
+	if elev_value != null and elev_slider != null:
+		elev_value.text = "%d°" % int(round(elev_slider.value))
+	if power_value != null and power_slider != null:
+		power_value.text = "%d%%" % int(round(power_slider.value))
 
 
 func aim_yaw_deg() -> float:
@@ -135,31 +173,67 @@ func aim_power() -> float:
 
 
 func _aim_label(text: String, pos: Vector2) -> void:
-	var lab := _label(text, pos, 13)
+	var lab := _label(text, pos, 14)
 	remove_child(lab)
 	aim_box.add_child(lab)
 	lab.position = pos
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _aim_value(pos: Vector2) -> Label:
+	var lab := _label("0", pos, 14)
+	remove_child(lab)
+	aim_box.add_child(lab)
+	lab.position = pos
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.add_theme_color_override("font_color", Color(0.86, 0.96, 1.0))
+	return lab
 
 
 func _slider(pos: Vector2, min_v: float, max_v: float, value: float) -> HSlider:
 	var s := HSlider.new()
 	s.position = pos
-	s.custom_minimum_size = Vector2(136, 18)
-	s.size = Vector2(136, 18)
+	s.custom_minimum_size = Vector2(64, 18)
+	s.size = Vector2(64, 18)
+	# Only the track takes the touch. The panel around it does not.
+	s.mouse_filter = Control.MOUSE_FILTER_STOP
 	s.min_value = min_v
 	s.max_value = max_v
 	s.step = 1.0
 	s.value = value
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.22)
+	track.set_corner_radius_all(4)
+	track.content_margin_top = 5
+	track.content_margin_bottom = 5
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.78, 0.92, 0.98, 0.95)
+	fill.set_corner_radius_all(4)
+	fill.content_margin_top = 5
+	fill.content_margin_bottom = 5
+	s.add_theme_stylebox_override("slider", track)
+	s.add_theme_stylebox_override("grabber_area", fill)
+	s.add_theme_stylebox_override("grabber_area_highlight", fill)
 	aim_box.add_child(s)
 	return s
 
 
 func place_stand(lying: bool) -> void:
-	# Lying puts the hat on the right. The stand button stays off the face.
+	# Lying puts the hat on the right. The stand button moves to the lower left.
+	if up_btn == null:
+		return
 	if lying:
-		up_btn.position = Vector2(16, 620)
-	else:
-		up_btn.position = Vector2(250, 444)
+		if up_btn.get_parent() == _right:
+			_right.remove_child(up_btn)
+			add_child(up_btn)
+		_anchor(up_btn, Control.PRESET_BOTTOM_LEFT, 16, -60, 140, -16)
+	elif up_btn.get_parent() != _right:
+		var parent := up_btn.get_parent()
+		if parent != null:
+			parent.remove_child(up_btn)
+		_right.add_child(up_btn)
+		up_btn.layout_mode = 2
+		up_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _on_btn(name: String) -> void:
@@ -179,6 +253,86 @@ func _label(text: String, pos: Vector2, size: int) -> Label:
 		lab.add_theme_font_override("font", _font)
 	add_child(lab)
 	return lab
+
+
+func _pin_top_left(lab: Label, x: float, y: float, w: float, h: float) -> void:
+	_anchor(lab, Control.PRESET_TOP_LEFT, x, y, x + w, y + h)
+
+
+func _anchor(node: Control, preset: Control.LayoutPreset, left: float, top: float, right: float, bottom: float) -> void:
+	# Godot 4.7 has no LAYOUT_MODE_* constants. 1 is Anchors.
+	# Position mode (the default for a control built in code) treats a negative
+	# offset as a negative coordinate, which parks the right rail off-screen.
+	node.layout_mode = 1
+	node.set_anchors_preset(preset, false)
+	node.layout_mode = 1
+	node.offset_left = left
+	node.offset_top = top
+	node.offset_right = right
+	node.offset_bottom = bottom
+
+
+func log_layout() -> void:
+	_hud_logged = Vector2.ZERO
+	_fit_chrome()
+
+
+func _fit_chrome() -> void:
+	# Anchors on a code-built control stay at the raw offset in this export
+	# (right rail logged at x=-136, off the left edge). Place from the live
+	# viewport so the rail hugs the right edge at 390, 430, and landscape.
+	var vp := get_viewport_rect().size
+	if vp.x < 50.0:
+		return
+	if _right != null:
+		_right.layout_mode = 0
+		_right.position = Vector2(vp.x - 136.0, 16.0)
+		_right.size = Vector2(124.0, minf(464.0, maxf(44.0, vp.y - 80.0)))
+	if frame_btn != null and frame_btn.get_parent() == self:
+		frame_btn.layout_mode = 0
+		frame_btn.position = Vector2(vp.x - 136.0, vp.y - 52.0)
+		frame_btn.size = Vector2(124.0, 36.0)
+	if hint != null:
+		hint.layout_mode = 0
+		hint.position = Vector2(16.0, vp.y - 248.0)
+		hint.size = Vector2(maxf(80.0, vp.x - 166.0), 52.0)
+	if sound_tip != null:
+		sound_tip.layout_mode = 0
+		sound_tip.position = Vector2(16.0, vp.y - 286.0)
+		sound_tip.size = Vector2(maxf(80.0, vp.x - 166.0), 28.0)
+	if up_btn != null and up_btn.get_parent() == self:
+		up_btn.layout_mode = 0
+		up_btn.position = Vector2(16.0, vp.y - 60.0)
+		up_btn.size = Vector2(124.0, 44.0)
+	_log_hud()
+
+
+func _log_hud() -> void:
+	var vp := get_viewport_rect().size
+	if vp.x < 50.0 or vp.distance_to(_hud_logged) < 1.0:
+		return
+	_hud_logged = vp
+	print("HUD_VP %.0f %.0f" % [vp.x, vp.y])
+	if _right != null:
+		for child in _right.get_children():
+			if child is Button and (child as Button).visible:
+				var r := (child as Button).get_global_rect()
+				print("HUD_BTN %s %.0f %.0f %.0f %.0f" % [(child as Button).text, r.position.x, r.position.y, r.size.x, r.size.y])
+	if frame_btn != null and frame_btn.visible:
+		var fr := frame_btn.get_global_rect()
+		print("HUD_BTN %s %.0f %.0f %.0f %.0f" % [frame_btn.text, fr.position.x, fr.position.y, fr.size.x, fr.size.y])
+	if aim_box != null and aim_box.visible:
+		var ar := aim_box.get_global_rect()
+		print("AIM_RECT %.0f %.0f %.0f %.0f" % [ar.position.x, ar.position.y, ar.size.x, ar.size.y])
+
+
+func _rail_button(text: String) -> Button:
+	var b := _button(text, Vector2.ZERO)
+	remove_child(b)
+	_right.add_child(b)
+	b.custom_minimum_size = Vector2(124, 44)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
 
 
 func _button(text: String, pos: Vector2) -> Button:

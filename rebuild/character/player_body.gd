@@ -11,6 +11,8 @@ var speed := 0.0
 var running := false
 var face_yaw := PI
 var cam_basis := Basis.IDENTITY
+## Latched while the stick is held, so a camera swing cannot reverse the walk.
+var move_basis := Basis.IDENTITY
 var route := false
 var route_m := 0.0
 var _route_i := 0
@@ -100,10 +102,11 @@ func _move(inp: Vector2, delta: float) -> void:
 		var run_k := smoothstep(0.55, 0.96, m)
 		running = run_k > 0.45
 		target = lerpf(Constants.WALK_SPEED * walk_k, Constants.RUN_SPEED, run_k)
-		var fwd := -cam_basis.z
+		var basis := move_basis if move_basis.x.length_squared() > 0.5 else cam_basis
+		var fwd := -basis.z
 		fwd.y = 0.0
 		fwd = Vector3(0, 0, 1) if fwd.length_squared() < 1e-6 else fwd.normalized()
-		var right := cam_basis.x
+		var right := basis.x
 		right.y = 0.0
 		right = right.normalized()
 		var wish := (right * inp.x + fwd * (-inp.y))

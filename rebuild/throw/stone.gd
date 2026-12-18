@@ -115,6 +115,40 @@ static func _fly_speed(frame_dt: float, y0: float, speed: float, lift: float) ->
 	return Vector2(float(skips), Vector2(pos.x, pos.z).length())
 
 
+## Water dots for the aim guide. Same step as the stone. z > 0.8 marks a landing.
+static func preview(origin: Vector3, vel: Vector3) -> PackedVector4Array:
+	var pos := origin
+	var v := vel
+	var skips := 0
+	var sinking := false
+	var out := PackedVector4Array()
+	var travelled := 0.0
+	var next_dot := 2.3
+	var steps := 0
+	while steps < 420 and out.size() < 6 and not sinking:
+		var before := pos
+		var stepped: Array = _step_state(pos, v, skips, sinking, STEP)
+		pos = stepped[0]
+		v = stepped[1]
+		var now_skips := int(stepped[2])
+		sinking = bool(stepped[3])
+		travelled += Vector2(pos.x - before.x, pos.z - before.z).length()
+		if now_skips > skips:
+			skips = now_skips
+			if skips <= 3:
+				out.append(Vector4(pos.x, pos.z, 1.0, 1.0))
+			next_dot = travelled + 1.6
+			if skips >= 3:
+				break
+		elif travelled >= next_dot and skips < 1 and pos.y > WATER_Y + 0.05:
+			out.append(Vector4(pos.x, pos.z, 0.4, 1.0))
+			next_dot = travelled + 1.4
+		steps += 1
+		if travelled > 18.0:
+			break
+	return out
+
+
 static func _step_state(pos: Vector3, vel: Vector3, skips: int, sinking: bool, dt: float) -> Array:
 	var next := pos + vel * dt
 	vel.y -= 9.8 * dt
@@ -177,7 +211,7 @@ func _skip_fx(at: Vector3, plunk: bool) -> void:
 		_amb.splash(0 if plunk else skips)
 	var host := get_parent()
 	if host != null and host.has_method("add_ripple"):
-		host.add_ripple(at)
+		host.add_ripple(at, Vector3(velocity.x, 0.0, velocity.z))
 	if _pool == null:
 		_pool = _splash_pool()
 	if _pool != null:

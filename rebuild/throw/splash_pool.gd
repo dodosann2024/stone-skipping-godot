@@ -12,10 +12,10 @@ var _ci := 0
 
 func _ready() -> void:
 	var drop_mesh := SphereMesh.new()
-	drop_mesh.radius = 0.018
-	drop_mesh.height = 0.03
-	drop_mesh.radial_segments = 5
-	drop_mesh.rings = 2
+	drop_mesh.radius = 0.026
+	drop_mesh.height = 0.06
+	drop_mesh.radial_segments = 6
+	drop_mesh.rings = 3
 	var crown_mesh := _crown_mesh()
 	for i in 36:
 		_drops.append(_hide(_node(drop_mesh, Color(0.93, 0.98, 1.0, 0.0), true)))
@@ -66,31 +66,36 @@ func burst(at: Vector3, plunk: bool, travel: Vector3 = Vector3(0, 0, -1), power:
 	if plunk:
 		k = minf(k, 0.4)
 	_crown(at, dir, side, k, plunk)
-	var n := 7 if plunk else int(round(lerpf(8.0, 16.0, k)))
+	var n := 8 if plunk else int(round(lerpf(9.0, 14.0, k)))
 	for i in n:
 		var drop := _take(_drops, _di)
 		_di = (_di + 1) % _drops.size()
 		var u := float(i) / float(maxi(n - 1, 1))
-		var ang := lerpf(-1.15, 1.15, u)
+		var ang := lerpf(-1.2, 1.2, u)
 		if plunk:
 			ang = TAU * u
-		var lift := lerpf(1.15, 2.55, absf(sin(float(i) * 1.7))) * lerpf(0.62, 1.0, k)
-		var fwd_v := lerpf(0.35, 1.65, absf(cos(float(i) * 0.9))) * k
+		var lift := lerpf(1.7, 3.6, absf(sin(float(i) * 1.7))) * lerpf(0.7, 1.0, k)
+		var fwd_v := lerpf(0.4, 2.15, absf(cos(float(i) * 0.9))) * k
 		if plunk:
-			fwd_v *= 0.35
-			lift *= 0.8
-		var spread := side * sin(ang) * lerpf(0.25, 0.85, k)
+			fwd_v *= 0.32
+			lift *= 0.75
+		var spread := side * sin(ang) * lerpf(0.7, 1.8, k)
 		var vel := dir * (cos(ang) * fwd_v) + Vector3.UP * lift + spread
-		drop.set_meta("life", 0.62)
-		drop.set_meta("born", 0.62)
+		var life := 0.88
+		drop.set_meta("life", life)
+		drop.set_meta("born", life)
 		drop.set_meta("vel", vel)
 		drop.set_meta("pin", false)
+		var mist := i >= n - 4 and not plunk
 		var mat := drop.material_override as StandardMaterial3D
 		if mat != null:
-			mat.albedo_color = Color(0.94, 0.98, 1.0, 0.82)
-		var out := 0.04 + 0.03 * float(i % 3)
-		drop.global_position = at + dir * out + side * sin(ang) * 0.05 + Vector3(0, 0.05, 0)
-		drop.scale = Vector3.ONE * lerpf(0.7, 1.15, k)
+			mat.albedo_color = Color(0.94, 0.98, 1.0, 0.34) if mist else Color(0.95, 0.99, 1.0, 0.9)
+		var out := 0.05 + 0.03 * float(i % 3)
+		drop.global_position = at + dir * out + side * sin(ang) * 0.06 + Vector3(0, 0.06, 0)
+		if mist:
+			drop.scale = Vector3(1.55, 1.05, 1.55) * lerpf(0.85, 1.1, k)
+		else:
+			drop.scale = Vector3(lerpf(0.85, 1.2, k), lerpf(1.15, 1.7, k), lerpf(0.85, 1.2, k))
 
 
 func _crown(at: Vector3, dir: Vector3, side: Vector3, k: float, plunk: bool) -> void:

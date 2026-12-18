@@ -7,6 +7,7 @@ signal released(origin: Vector3, velocity: Vector3)
 signal finished
 
 var playing := false
+var armed := false
 var crouch := false
 var hold := false
 var phase := 0.0
@@ -33,10 +34,11 @@ func start(is_crouch: bool) -> void:
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	if not playing:
-		return
 	var skel := get_skeleton()
 	if skel == null:
+		return
+	if not playing and not armed:
+		_set_nudge(skel, Vector3.ZERO, Vector3.ZERO)
 		return
 	if delta <= 0.0:
 		delta = 1.0 / 60.0
@@ -44,7 +46,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _bi[0] < 0:
 		playing = false
 		return
-	if not hold:
+	if armed and not playing:
+		phase = 0.0
+	elif playing and not hold:
 		# A hitch must not skip the windup. 60 fps and 30 fps are under this cap.
 		phase += minf(delta, 1.0 / 30.0)
 	if not _wind_noted and phase >= 0.34 and phase < 0.52:
@@ -65,65 +69,86 @@ func _process_modification_with_delta(delta: float) -> void:
 	var right := -skel.global_transform.basis.x
 	right.y = 0.0
 	right = Vector3(1, 0, 0) if right.length_squared() < 1e-6 else right.normalized()
-	var load := smoothstep(0.0, 0.38, s)
 	var drive := smoothstep(0.34, 0.62, s)
-	var recover := smoothstep(0.72, 1.0, s)
+	# Hips ~26°, upper spine ~23°, chest ~7°. Total stays under 60°.
+	var hip_yaw := lerpf(0.46, 0.16, smoothstep(0.32, 0.72, s))
+	var spine_yaw := lerpf(0.40, 0.08, smoothstep(0.30, 0.70, s))
+	var chest_yaw := lerpf(0.12, 0.0, smoothstep(0.28, 0.62, s))
 	if _bi[6] >= 0:
 		var hp := skel.get_bone_pose(_bi[6])
-		# Low sidearm. The crouch stays a ready stance, not a ball.
-		# Pose units are pre-scale. FootIK plants both soles after this.
-		var drop_m := 0.08
+		# Athletic knees. Crouch is a deeper lunge, not a folded squat.
+		var drop_m := lerpf(0.06, 0.04, drive)
 		if crouch:
+			# Deep lunge. 0.22 put the back knee on the deck.
 			drop_m = lerpf(0.16, 0.12, drive)
 		hp.origin.y -= drop_m / Constants.MODEL_SCALE
-		# Weight moves from the back foot onto the front foot through the whip.
-		var shift := lerpf(0.04, -0.035, drive)
-		hp.origin.x += shift / Constants.MODEL_SCALE
-		# Coil so the left shoulder leads toward the sea, then uncoil through release.
-		var hip_yaw := lerpf(0.72, -0.12, smoothstep(0.08, 0.62, s))
 		hp.basis = hp.basis * Basis(Vector3.UP, hip_yaw)
 		skel.set_bone_pose(_bi[6], hp)
 		var spine := _bone(skel, ["mixamorig_Spine", "mixamorig:Spine"])
 		if spine >= 0:
 			var sp := skel.get_bone_pose(spine)
-			var yaw := lerpf(0.95, -0.28, smoothstep(0.12, 0.66, s))
-			var lean := 0.12 + sin(clampf(s, 0.0, 1.0) * PI) * 0.08
-			sp.basis = sp.basis * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean)
+			# A small sideways lean toward the water, not a bow over the knees.
+			var lean := 0.08 if crouch else 0.05
+			sp.basis = sp.basis * Basis(Vector3.UP, spine_yaw) * Basis(Vector3.FORWARD, lean)
 			skel.set_bone_pose(spine, sp)
 		var spine2 := _bone(skel, ["mixamorig_Spine2", "mixamorig:Spine2"])
 		if spine2 >= 0:
 			var s2 := skel.get_bone_pose(spine2)
-			var late := lerpf(0.28, -0.08, smoothstep(0.2, 0.7, s))
-			s2.basis = s2.basis * Basis(Vector3.UP, late)
+			s2.basis = s2.basis * Basis(Vector3.UP, chest_yaw)
 			skel.set_bone_pose(spine2, s2)
 		if _shoulder < -1:
 			_shoulder = _bone(skel, ["mixamorig_RightShoulder", "mixamorig:RightShoulder"])
 		if _shoulder >= 0:
 			var sh := skel.get_bone_pose(_shoulder)
-			var roll := lerpf(0.22, -0.62, smoothstep(0.4, 0.92, s))
-			sh.basis = sh.basis * Basis(Vector3.FORWARD, roll) * Basis(Vector3.UP, lerpf(-0.18, 0.32, drive))
+			# Lift the throwing shoulder so a sidearm hand can sit at the hip
+			# instead of folding up under the chin.
+			sh.origin.y += 0.07
+			sh.basis = sh.basis * Basis(Vector3.UP, lerpf(-0.12, 0.18, drive)) * Basis(Vector3.FORWARD, lerpf(0.08, -0.16, drive))
 			skel.set_bone_pose(_shoulder, sh)
 		skel.force_update_all_bone_transforms()
+	# Left foot toward the sea, right foot back as the push-off leg.
+	var front := lerpf(0.22, 0.24, drive)
+	var back := lerpf(-0.18, -0.05, smoothstep(0.55, 0.9, s))
+	if crouch:
+		front = lerpf(0.24, 0.26, drive)
+		back = lerpf(-0.20, -0.06, smoothstep(0.55, 0.9, s))
+	_set_nudge(skel, fwd * front - right * 0.05, fwd * back + right * 0.07)
 	var shoulder := _world(skel, _bi[0])
 	var deck_y := skel.global_position.y
-	# Knee-to-waist height, parallel to the water. Higher than this lifts the release.
-	var arm_y := deck_y + 0.34
-	var rest := Vector3(shoulder.x, arm_y + 0.04, shoulder.z) + right * 0.22
-	var cocked := Vector3(shoulder.x, arm_y, shoulder.z) - fwd * 0.20 + right * 0.42
-	var whip_pt := Vector3(shoulder.x, arm_y + 0.02, shoulder.z) + fwd * 0.42
-	var across := Vector3(shoulder.x, arm_y + 0.03, shoulder.z) + fwd * 0.16 - right * 0.52
+	# Waist height above the feet. Parallel to the water the whole way.
+	# Skeleton origin sits below the deck. These additives land the hand at
+	# about 0.50 m (crouch) and 0.68 m (stand) above the 0.8 m deck.
+	var arm_y := deck_y + (0.52 if crouch else 0.70)
+	var rest := Vector3(shoulder.x, arm_y, shoulder.z) - fwd * 0.06 + right * 0.20
+	var cocked := Vector3(shoulder.x, arm_y, shoulder.z) - fwd * 0.22 + right * 0.34
+	var whip_pt := Vector3(shoulder.x, arm_y, shoulder.z) + fwd * 0.40 + right * 0.06
+	var across := Vector3(shoulder.x, arm_y, shoulder.z) + fwd * 0.18 - right * 0.36
 	var hand := rest.lerp(cocked, smoothstep(0.0, 0.36, s))
 	if s >= 0.36:
 		hand = cocked.lerp(whip_pt, smoothstep(0.36, 0.58, s))
 	if s >= 0.58:
 		hand = whip_pt.lerp(across, smoothstep(0.58, 0.9, s))
-	var pole := right * 1.2 + Vector3.DOWN * 0.85
+	# Elbow stays down and out in the windup so the hand does not flip up to the chin.
+	# On the whip it leads forward. Follow-through crosses the chest.
+	var pole := right * 0.85 + fwd * 0.15 - Vector3.UP * 0.45
+	if s >= 0.40:
+		pole = fwd * 1.05 + right * 0.2 + Vector3.UP * 0.02
+	if s >= 0.58:
+		pole = fwd * 0.25 - right * 0.95 + Vector3.UP * 0.02
 	_solve(skel, _bi[0], _bi[1], _bi[2], hand, pole)
-	var snap := smoothstep(0.40, 0.62, s) * (1.0 - smoothstep(0.78, 1.0, s))
+	# Horizontal pronation. A downward wrist kink reads as a broken hand.
+	var snap := smoothstep(0.46, 0.64, s) * (1.0 - smoothstep(0.78, 0.96, s))
 	if _bi[2] >= 0 and snap > 0.01:
 		var hb := skel.get_bone_pose(_bi[2])
-		hb.basis = hb.basis * Basis(Vector3.RIGHT, -snap * 1.35)
+		hb.basis = hb.basis * Basis(Vector3.UP, snap * 0.55)
 		skel.set_bone_pose(_bi[2], hb)
+	if _head < -1:
+		_head = _bone(skel, ["mixamorig_Head", "mixamorig:Head"])
+	if _head >= 0:
+		var hd := skel.get_bone_pose(_head)
+		var face_back := -(hip_yaw + spine_yaw + chest_yaw) * 0.75
+		hd.basis = hd.basis * Basis(Vector3.UP, face_back)
+		skel.set_bone_pose(_head, hd)
 	# Fingers open first. The stone leaves a moment later, still inside the wrist snap.
 	if s < 0.46:
 		# A pinch, not a fist, so the flat stone stays visible in the palm.
@@ -131,10 +156,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	else:
 		_curl_fingers(skel, clampf(1.0 - (s - 0.46) / 0.14, 0.0, 1.0))
 	var lsh := _world(skel, _bi[3])
-	var aim := lsh - fwd * 0.28 - right * 0.2 + Vector3.DOWN * 0.02
-	if s > 0.5:
-		aim = lsh + fwd * 0.22 - right * 0.05 + Vector3.DOWN * 0.18
-	_solve(skel, _bi[3], _bi[4], _bi[5], aim, -right + Vector3.DOWN * 0.4)
+	var aim := lsh + fwd * 0.32 + Vector3.UP * 0.14 - right * 0.06
+	if s > 0.55:
+		aim = lsh + fwd * 0.16 + Vector3.UP * 0.26 + right * 0.04
+	_solve(skel, _bi[3], _bi[4], _bi[5], aim, Vector3.UP + fwd * 0.4)
 	# Eyes stay on the water ahead, including through the coil.
 	var gaze := skel.global_position + fwd * 8.0 + Vector3(0, 0.35, 0)
 	if look_on:
@@ -143,7 +168,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var held := skel.get_node_or_null("HeldPebble") as MeshInstance3D
 	if held != null and phase < 0.58:
 		place_pebble(skel, held)
-	if not hold and not _fired and phase >= 0.58:
+	if playing and not hold and not _fired and phase >= 0.58:
 		_fired = true
 		var origin := _world(skel, _bi[2])
 		var grip := skel.get_node_or_null("PebbleGrip")
@@ -229,6 +254,14 @@ func _bend(skel: Skeleton3D, bone_name: String, ang: float) -> void:
 	var pose := skel.get_bone_pose(i)
 	pose.basis = pose.basis * Basis(Vector3.RIGHT, ang)
 	skel.set_bone_pose(i, pose)
+
+
+func _set_nudge(skel: Skeleton3D, left: Vector3, right_n: Vector3) -> void:
+	var ik := skel.get_node_or_null("FootIK")
+	if ik == null:
+		return
+	ik.plant_nudge[0] = left
+	ik.plant_nudge[1] = right_n
 
 
 func _bind(skel: Skeleton3D) -> void:
