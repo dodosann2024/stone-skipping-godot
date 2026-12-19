@@ -134,7 +134,7 @@ func _ready() -> void:
 	banner.visible = false
 	banner_body = _label("", Vector2.ZERO, 16)
 	banner_gold = _label("", Vector2.ZERO, 16)
-	banner_gold.add_theme_color_override("font_color", Color(0.96, 0.80, 0.38))
+	banner_gold.add_theme_color_override("font_color", Color(1.0, 0.86, 0.46))
 	_reparent_banner_line(banner_body)
 	_reparent_banner_line(banner_gold)
 	_aim_panel()
@@ -194,6 +194,7 @@ func show_aim(on: bool) -> void:
 	if aim_box.visible == on:
 		return
 	aim_box.visible = on
+	_banner_sig = ""
 	print("AIM_PANEL %d" % (1 if on else 0))
 	if on and not _aim_rect_noted:
 		_aim_rect_noted = true
@@ -568,12 +569,19 @@ func _place_banner(vp: Vector2) -> void:
 		pill_h = text_h + pad_y * 2.0
 		if phase_only:
 			pill_h = clampf(pill_h, 34.0, 38.0)
-	var x := slot_left
-	if aim_box == null or not aim_box.visible:
-		x = clampf((slot_right - pill_w) * 0.5, 8.0, maxf(8.0, slot_right - pill_w))
+	# Center in the open sky between the aim panel and the right rail.
+	var gap := slot_right - slot_left
+	var x := slot_left + maxf(0.0, (gap - pill_w) * 0.5)
+	x = clampf(x, 8.0, maxf(8.0, vp.x - pill_w - 8.0))
 	var banner_box := banner_pill.get_theme_stylebox("panel") as StyleBoxFlat
 	if banner_box != null:
-		banner_box.set_corner_radius_all(int(round(pill_h * 0.5)) if phase_only else 14)
+		if phase_only:
+			banner_box.bg_color = Color(0.05, 0.11, 0.18, 0.46)
+			banner_box.set_corner_radius_all(int(round(pill_h * 0.5)))
+		else:
+			banner_box.bg_color = Color(0.04, 0.08, 0.14, 0.82)
+			banner_box.border_color = Color(0.86, 0.94, 0.98, 0.72)
+			banner_box.set_corner_radius_all(14)
 	banner_pill.layout_mode = 0
 	banner_pill.position = Vector2(x, y)
 	banner_pill.size = Vector2(pill_w, pill_h)

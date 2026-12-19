@@ -1,25 +1,55 @@
 # 海岛打水漂 · v65
 
-Cut from v64. `docs/index.html` stays on v35. No new gameplay. Do not retune launch speeds, release phase 0.58, walk speeds, or the route soles. Do not decimate `boy_flateyes`. Do not turn VRAM compression or threads on. Heaviest `vis_prim` stays under 93,000. Chinese UI stays `missing=0`. Do not turn the runtime 2-bone solver back on.
+Branch `cursor/v65-night-sky-feel-0ab7`, cut from main after merged v64 / PR #66. `docs/index.html` stays on v35. Trial build is `docs/game_v65/game_v65.html`. No new gameplay. Not merged.
 
-“耐玩度要达到3A制作水准，操作细节和画面要细到离谱。新的版本做完要把这个要求放到下一个版本的要求中。直到达到这个水准。”
+「耐玩度要达到3A制作水准，操作细节和画面要细到离谱。新的版本做完要把这个要求放到下一个版本的要求中。直到达到这个水准。」
 
-“打水漂的游戏制作标准我给你一个参考对象。要做到怪物猎人的游戏水准。塞尔达传说旷野之息的流畅度。”
+「打水漂的游戏制作标准我给你一个参考对象。要做到怪物猎人的游戏水准。塞尔达传说旷野之息的流畅度。」
 
-v64 is not that game. The bar above is unchanged.
+The first sentence stays the standing bar for play, controls and picture. The second sets the references: Monster Hunter for how specific the picture and the animation have to be, Breath of the Wild for how the walk, the stick and the camera have to feel. Both sentences go into the next version's spec, unchanged, until the game is actually there.
 
-## What v64 measured, and what it did not
+v65 is not that game. This pass puts a moon and stars over the night pier, makes the held stone read as a flat disc from the right-rear camera, and gives each skip a higher plip plus a brighter crest. SwiftShader at 390×844 still presents a web frame at about 133 ms p50. That is the measurement, not the bar. These stills are from this machine, not from an iPhone.
 
-SwiftShader, 390×844, this machine: web route p50 about 133 ms, p95 about 146 ms, max 149.90 ms. Highest web `vis_prim` 84,466. Meadow frame 83,868. Route `in_1cm=100.0`, `skate_max_cm=0.00`, `walk_skate_cm=0.00`. Walk camera 35°. Throw camera 32° on the true right, 3.03 m, 10.1° down, chest at 40% of the portrait. Native crouch 7 skips / 31.42 m, native stand 8 skips / 36.20 m. The web determinism line is still 7 / 30.83 m. Glyphs `missing=0`.
+## What was measured
 
-The throw is still `throw_crouch`, `throw_crouch_ready`, `throw_stand` and `throw_stand_ready` on the `AnimationPlayer`, 60 keys a second, 1.40 s. `side_arm.gd` only times the clip. The right-rear eye is `Vector3(-fwd.z, 0, fwd.x)`. Do not put it back on `Vector3(fwd.z, 0, -fwd.x)`. That vector is his left, and the release disappears behind the vest.
+Same machine, SwiftShader, device pixel ratio 1. Web export keeps VRAM compression off and threads off. The sea and the ground stay on `cheap=0`. Walk speeds were not retuned. Launch speeds `(10.4, 0.35)` and `(11.2, 0.45)`, release phase 0.58, and the bounce coefficients were not edited. `boy_flateyes` was not decimated. The four throw clips and `_throw_frame` were not edited. `side_arm.gd` still does not call `_solve`.
 
-The release elbow is about 30°, the hand 0.25 m in front of the chest. That extension is why the live metres moved from v63's 31.26 / 35.98 to 31.42 / 36.20. The speeds were not edited. If a phone wants the old band, bring the release origin back a few centimetres without folding the arm behind the vest and without editing the velocities.
+`STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1`.
 
-The windup elbow is about 98°, the hand 0.11 m behind the chest and 0.27 m to the throwing side. `pose_crouch_windup.png` shows it from the 32° camera. A deeper 105° coil on these bone lengths tucks the hand into the vest from that eye. Do not buy a deeper coil by moving the camera back to the left shoulder.
+Glyph check: `checked chars=488 font_glyphs=488 missing=0`.
 
-`screenshots/v64/night_pier.png` shows the lantern, a warm pool on the planks, and a cool path on the water. If a phone says the pool is flat or the path is a hard band, tighten those two emissions. Do not crush the wood back to grey.
+The highest `PROFILE` `vis_prim` on the native meadow frame was **83,868**. The web route peaked at **87,442**. Both are under 93,000. The web peak is a little above v64's 84,466. Most samples on the route sat between 62,000 and 82,000.
 
-The disabled 打水漂 on `16_rapid.png` measures about 8.7:1. Leave the slate-on-frost style unless a phone says it washes out.
+Route, the full 110 m pass, from the web build, portrait 390×844:
 
-If the phone accepts the right-rear clip, leave the curves and the camera alone and spend the pass on whatever the phone still shows as cheap: the hat through the whip, the held stone, the night water, or the frame time. Do not add a mode, a menu, or a new throw.
+`ROUTE_DONE m=110.0 stance=3681 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00`
+
+Walk camera on that pass stayed at 35°, inside 30–40°.
+
+Throw camera, the posed frames: `az=32.0 pitch=10.1 dist=3.03` and the chest unprojects at `xfrac=0.40`. Pitch is inside 5–12°. The azimuth is 32° to his right of dead behind.
+
+Presented frame on the web route: p50 about 133.1 ms, p95 about 145.0 ms, max 148.40 ms. That sits on v64's 132.9 / 145.8 / 149.90. Shadow draws stay 0 on SwiftShader. The native meadow frame on llvmpipe was p50 47.93 ms, which is this machine's software rasterizer, not a phone.
+
+Native crouch, same speeds: 7 skips / 31.42 m. Native stand, the run that wrote these stills: 8 skips / 35.98 m. An earlier run of the same speeds printed 36.20 m. The speeds were not edited. The frame that crosses phase 0.58 samples a slightly different hand. The web determinism line is unchanged, so the web crouch is still the 7 / 30.83 m stone.
+
+## Night sky
+
+`screenshots/v65/night_pier.png` looks seaward from the walkway. The lantern glass is lit, the planks under it are still the warm pool, and the water ahead still has the cool path. Above that path, on the −Z azimuth, there is a soft moon about 15° up, with a halo, and a field of small stars. The moon is not clipped. The button reads 白天.
+
+The moon and the stars are in `sky_day.gdshader` only. No new mesh, no new draw. The sky shader does not read `TIME`, so the radiance cubemap still bakes once. `radiance_size` is 1024 so a pin survives that filter. The stars are a static magnitude mix with a few diffraction spikes. They do not twinkle from frame to frame. A per-frame sky rebuild is what v64's frame time cannot afford.
+
+## The held stone
+
+The pebble is still one mesh, parented to the right-hand bone every frame, at the same finger offset. It hides at phase 0.58, same as v64. The face is tilted toward the throwing side (`UP * 0.58 + cam_side * 0.78`) and scaled `1.16 × 1.10`, so the 10° camera sees a disc instead of a sliver. Vertex color is slate in the middle and a pale rim at the edge. Material rim and emission stay off. On `pose_crouch_windup.png` and `zoom_crouch_windup_rear.png` the disc sits in the right fingers.
+
+`throw_cam_crouch.jpg` and `throw_cam_stand.jpg` are the five frames from the throw camera. `zoom_crouch.jpg` and `zoom_stand.jpg` are the closer rear three-quarter on the top row and the throwing-side view on the bottom.
+
+## Skips
+
+Each plip is one step of a major scale from F5. Skip 1 is F5, skip 8 is the octave. The sink is a short click, a soft body, and a noise wash, not another plip. This machine's capture used the dummy audio driver, so the pitches were not heard here.
+
+The splash pool is the same nodes. For a short slice at the start of a skip, the plume and the ring shift toward a warm glint. No extra mesh. The sea shader draws a screen-sized knot at each bounce and adds it as emission, because daylight was multiplying a white albedo down to pale blue. The knot is a few pixels, smaller than the gap between bounces.
+
+`16_chain.png` shows one bright crest on the right of the sapphire. v64's same still showed none. The later centers do not enter this portrait. The throw look sits 0.62 m to the boy's left, and the stone leaves near `x=0.3`, so by the second bounce the lane is outside the horizontal field of the locked 32° camera. The rings were not grown into a sheet, and the camera was not moved. `16_result.png` is the three-line pill, `弹跳 7 次 / 31.4 米 / 新纪录!`, in the gap between the aim sliders and the right rail. Logged rect `172 68 78 95`, three lines.
+
+`docs/index.html` was not edited.

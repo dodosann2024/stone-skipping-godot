@@ -255,9 +255,21 @@ func place_pebble(skel: Skeleton3D, pebble: MeshInstance3D) -> void:
 	if finger.length_squared() < 1e-6:
 		finger = Vector3(0.0, 0.0, -1.0)
 	finger = finger.normalized()
-	var side := Vector3.UP.cross(finger).normalized()
-	var spin := smoothstep(0.50, 0.60, phase) * 1.15
-	var b := (Basis(Vector3.UP, spin) * Basis(side, Vector3.UP, -finger)).orthonormalized().scaled(Vector3.ONE * 1.08)
+	# Lean the flat face toward the throwing side. The right-rear eye is only
+	# about 10° down, so a level disc is a sliver. The stone stays in the cup.
+	var cam_side := -skel.global_transform.basis.x
+	cam_side.y = 0.0
+	if cam_side.length_squared() < 1e-6:
+		cam_side = Vector3.UP.cross(finger)
+	cam_side = cam_side.normalized()
+	var face_n := (Vector3.UP * 0.58 + cam_side * 0.78).normalized()
+	var x_axis := finger.cross(face_n)
+	if x_axis.length_squared() < 1e-6:
+		x_axis = cam_side.cross(face_n)
+	x_axis = x_axis.normalized()
+	var z_axis := x_axis.cross(face_n).normalized()
+	var spin := smoothstep(0.50, 0.60, phase) * 0.55
+	var b := (Basis(Vector3.UP, spin) * Basis(x_axis, face_n, z_axis)).orthonormalized().scaled(Vector3(1.16, 1.0, 1.10))
 	pebble.top_level = true
 	pebble.global_transform = Transform3D(b, pos)
 	pebble.visible = true

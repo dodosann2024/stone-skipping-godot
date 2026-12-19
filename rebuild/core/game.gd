@@ -87,6 +87,8 @@ func _world() -> void:
 	sky_mat.shader = load("res://shaders/sky_day.gdshader")
 	sky_mat.set_shader_parameter("night_k", 0.0)
 	sky.sky_material = sky_mat
+	# One bake. 1024 keeps the night pinpricks from vanishing in a 256 cubemap.
+	sky.radiance_size = Sky.RADIANCE_SIZE_1024
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -1446,8 +1448,13 @@ func _pose_shot() -> void:
 	rig.cam.fov = 48.0
 	var cam: Camera3D = rig.cam
 	var tee := Vector3(0.0, Constants.DECK_Y, ends.y + 1.3)
-	if name == "v63cap" or name == "v64cap":
-		await _v63_capture(tee, "v64" if name == "v64cap" else "v63")
+	if name == "v63cap" or name == "v64cap" or name == "v65cap":
+		var ver := "v63"
+		if name == "v64cap":
+			ver = "v64"
+		elif name == "v65cap":
+			ver = "v65"
+		await _v63_capture(tee, ver)
 		print("V63_CAP done")
 		get_tree().quit()
 		return
@@ -1776,7 +1783,7 @@ func _v63_capture(tee: Vector3, ver: String = "v63") -> void:
 			if OS.get_environment("V63_FAST") == "1" and stance == "crouch" and tag == "follow":
 				return
 	print("V63_POSES saved")
-	if ver == "v64":
+	if ver == "v64" or ver == "v65":
 		await _v64_night(out, tee)
 	await _v63_gameplay(out, tee)
 
@@ -1919,6 +1926,12 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 	await _v63_frames(10)
 	await _v63_save(out, "14d_stick_land.png")
 	# Live crouch throw. Follow-through, a skip, then the result pill.
+	# A fresh record, so the still shows the three-line pill.
+	if out.ends_with("/v65"):
+		_best_skips = 0
+		_best_dist = 0.0
+		if hud != null and hud.record != null:
+			hud.record.text = "最高纪录：弹跳 0 次 · 最远 0.0 米"
 	_put(tee, 0.0)
 	_crouch = true
 	player.locked = false
@@ -1934,7 +1947,8 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 			saw_follow = true
 			await _v63_save(out, "16_rapid.png")
 		var flying := _stone != null and is_instance_valid(_stone)
-		if not saw_chain and flying and _stone.skips >= 2:
+		var chain_at := 4 if out.ends_with("/v65") else 2
+		if not saw_chain and flying and _stone.skips >= chain_at:
 			saw_chain = true
 			await _v63_save(out, "16_chain.png")
 		if _banner_result:

@@ -142,10 +142,15 @@ func _step(node: MeshInstance3D, delta: float) -> void:
 			hold = 1.0 - smoothstep(0.4, 1.0, u)
 			peak = 0.5
 		var c := mat.albedo_color
-		c.r = 0.90
-		c.g = 0.98
-		c.b = 1.0
-		c.a = clampf(hold * peak, 0.0, peak)
+		var plunk := bool(node.get_meta("plunk", false))
+		# A short sun-glint on the same plume and ring. No extra mesh.
+		var glint := 0.0 if plunk else (1.0 - smoothstep(0.0, 0.18, u))
+		if kind == "dash":
+			glint *= 0.35
+		c.r = lerpf(0.90, 1.0, glint)
+		c.g = lerpf(0.98, 0.96, glint)
+		c.b = lerpf(1.0, 0.82, glint)
+		c.a = clampf(hold * peak + glint * 0.22, 0.0, 1.0)
 		mat.albedo_color = c
 	if life <= 0.0:
 		_hide(node)
@@ -182,7 +187,7 @@ func _place_ripple(node: MeshInstance3D, at: Vector3, radial: float) -> void:
 	# A camera-facing ring was the upright bullseye.
 	var yaw := at.x * 1.7 + at.z * 0.37
 	var basis := Basis(Vector3.UP, yaw).scaled(Vector3(radial, 1.0, radial))
-	var pos := Vector3(at.x, WATER_Y + 0.02, at.z)
+	var pos := Vector3(at.x, WATER_Y + 0.14, at.z)
 	node.global_transform = Transform3D(basis, pos)
 
 
@@ -233,8 +238,8 @@ func _readable_radial(at: Vector3, radial: float, size: float) -> float:
 		vp_h = 844.0
 	var px_per_rad := vp_h / maxf(deg_to_rad(cam.fov), 0.2)
 	var minor := (2.0 * radial * sin_d / dist) * px_per_rad
-	if minor < 6.0:
-		radial = minf(cap, radial * 6.0 / maxf(minor, 0.4))
+	if minor < 11.0:
+		radial = minf(cap, radial * 11.0 / maxf(minor, 0.4))
 	return minf(radial, cap)
 
 
