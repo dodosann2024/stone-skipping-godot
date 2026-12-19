@@ -22,12 +22,12 @@ The web route log on this pass did not print `PROFILE`, so the web frame time an
 
 ## Next gaps
 
-The release arm is low and stays close to the front leg. A later pass can keep the same mocap and check whether the wrist path can stay flatter without a runtime arm solver and without guessed throw Eulers.
+At phase 0.58 the source hand is at the bottom of the arc, under the shoulder, and the stand audit shows that low hand beside the front leg. The forward reach is in the frames after release. A later pass can keep the same mocap and check whether the visible release can sit on that later forward frame without moving the stone off phase 0.58, without a runtime arm solver, and without guessed throw Eulers.
 
 The crouch is the stand retarget plus a hip drop and a knee bend. It is not a crouched capture. The knees stay apart, and the hand is nearer the boards than the stand, but the torso drop is still small.
 
 The head turns to the sea through the whip. The front audit therefore sees the face at release. The shoulders still finish the throw. Do not square the chest back to the sea to hide the head turn.
 
-The bake places the hands back on the mocap path after the sideways yaw, with a two-bone reach at bake time only. The runtime solver stays off. If a shoulder tears or an elbow flips, fix the retarget, do not turn `side_arm.gd` back on.
+The bake yaws the body side-on and restores the mocap arm rotations. It does not solve the elbow. The runtime solver stays off. If a shoulder tears or an elbow flips, fix the retarget, do not turn `side_arm.gd` back on.
 
 `docs/index.html` stays on v35. The trial build stays `docs/game_v68/game_v68.html` until a later version replaces it. Do not add a mode, a menu, or a new throw.

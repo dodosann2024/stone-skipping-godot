@@ -22,7 +22,7 @@ The highest native meadow `vis_prim` on the capture that wrote these stills was 
 
 Route, the full 110 m pass, from the web build:
 
-`ROUTE_DONE m=110.0 stance=3679 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00`
+`ROUTE_DONE m=110.0 stance=3681 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00`
 
 A headless native route on this same machine printed `skate_max_cm=0.56`, `walk_skate_cm=0.00`, `in_1cm=100.0`. The web route is the pass that stayed at 0.00.
 
@@ -38,7 +38,7 @@ Native crouch, same speeds: 7 skips / 30.53 m. Native stand: 8 skips / 34.93 m. 
 
 `throw_clips.gd` no longer writes guessed throw Eulers. It parses `124_13.bvh`, builds a Mixamo bind from the boy rest pose, and applies each source bone's world delta in that bind. The throw heading is skeleton `+Z`, which is seaward after the model yaw. Frame 256 is the low coil: the right hand is back beside the hip. Frame 275 is the peak right-wrist speed and the release at phase 0.58. Frame 232 still had the hand up by the head, so it is not the ready frame.
 
-At the ready frame the left shoulder sits seaward of the right shoulder: `lsh z=-28.75`, `rsh z=-28.52`, chest `z=-28.58`. The front audit looks from the sea and sees the side-on coil, the right arm back, and the stone in the hand. The side audit looks from the throwing-arm side. The back audit looks from behind the facing direction.
+The pitch coil is only about 40° off the throw line, so the bake yaws the body until the shoulder line runs seaward, then puts the mocap arm rotations back. The elbow stays on the recorded bend: ready interior angle 148°, release 141°. There is no bake-time two-bone reach. At the ready frame the shoulders share `x=0.13`, with `lsh z=-28.71` and `rsh z=-28.47`. The front audit looks from the sea and sees the left profile, the right arm back, and the stone in the hand. The side audit looks from the throwing-arm side. The back audit looks from behind the facing direction.
 
 The crouch clips use the same retarget, then drop the hips 5.5 cm and add a knee and spine bend so the hand stays nearer the boards. That bend is a local offset on the mocap, not a second capture. Knees stay apart.
 
@@ -48,6 +48,6 @@ Fingers curl around the stone and open across the release. The pebble stays on `
 
 ## What the stills still miss
 
-The ready coil is side-on, the arm is back and low, and the stride opens. The release hand is low, about `y=1.23` on the stand audit, and the arm stays close to the front leg. It is a low sidearm, not a long flat reach over the water. The head turns toward the sea through the whip, so the front audit sees the face while the shoulders finish the throw. The crouch is deeper than the stand and the knees do not pinch, but it is not a separate crouched mocap.
+The ready coil is side-on, the right arm is back, and the stride opens. Source frame 275 is the peak wrist speed, and at that frame the hand is at the bottom of the arc, under the shoulder. The stand audit release hand is `y=1.22`, close to the front leg. The hand continues forward after the stone leaves: the follow frame puts the hand at `z=-29.03`, seaward of the chest. The head turns toward the sea through the whip, so the front audit sees the face while the shoulders finish the throw. The crouch is deeper than the stand and the knees do not pinch, but it is not a separate crouched mocap.
 
 The chain frame still holds the boy at the left edge, `boy=0.11`, with the skip-4 stone at `x=0.88`. The night pier still shows the lantern, the moon and the button `白天`.

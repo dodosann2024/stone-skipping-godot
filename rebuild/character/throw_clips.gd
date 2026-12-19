@@ -569,29 +569,52 @@ class _Baker:
 		print("MOCAP_YAW deg=%.2f ready_lsh=%s" % [rad_to_deg(ang), src_p[int(bvh.index["LeftArm"])] - src_p[hips]])
 
 	func _sideways() -> void:
-		# The pitch clip faces the target. A skip stands side-on, left shoulder
-		# toward the water. Yaw the body, then put the hands back on the mocap path
-		# so the stone still leaves along skeleton +Z.
+		# 124_13 is a pitch: at the coil the shoulder line is about 40 deg off the
+		# throw. A skip stands side-on. Yaw the body once, keep the mocap arm
+		# world rotations so the elbow stays on the recorded bend, and put the
+		# feet back on the same patch of deck.
 		if not stance_ready:
 			_measure_stance()
 		if absf(stance_yaw) < 0.01:
 			return
-		var r_hand := skel.get_bone_global_pose(_bone("mixamorig_RightHand")).origin
-		var r_elb := skel.get_bone_global_pose(_bone("mixamorig_RightForeArm")).origin
-		var l_hand := skel.get_bone_global_pose(_bone("mixamorig_LeftHand")).origin
-		var l_elb := skel.get_bone_global_pose(_bone("mixamorig_LeftForeArm")).origin
+		var arm_q := {}
+		for bone_name in [
+			"mixamorig_LeftArm", "mixamorig_LeftForeArm", "mixamorig_LeftHand",
+			"mixamorig_RightArm", "mixamorig_RightForeArm", "mixamorig_RightHand",
+		]:
+			var bi := _bone(bone_name)
+			if bi >= 0:
+				arm_q[bone_name] = skel.get_bone_global_pose(bi).basis.get_rotation_quaternion()
+		var lf := skel.get_bone_global_pose(_bone("mixamorig_LeftFoot")).origin
+		var rf := skel.get_bone_global_pose(_bone("mixamorig_RightFoot")).origin
+		var feet := (lf + rf) * 0.5
 		var hips := _bone("mixamorig_Hips")
-		var hq := skel.get_bone_pose_rotation(hips)
-		skel.set_bone_pose_rotation(hips, Quaternion(Vector3.UP, stance_yaw) * hq)
+		_set_world_q(hips, Quaternion(Vector3.UP, stance_yaw) * skel.get_bone_global_pose(hips).basis.get_rotation_quaternion())
 		skel.force_update_all_bone_transforms()
-		_reach("mixamorig_RightArm", "mixamorig_RightForeArm", "mixamorig_RightHand", r_hand, r_elb)
-		_reach("mixamorig_LeftArm", "mixamorig_LeftForeArm", "mixamorig_LeftHand", l_hand, l_elb)
+		var lf2 := skel.get_bone_global_pose(_bone("mixamorig_LeftFoot")).origin
+		var rf2 := skel.get_bone_global_pose(_bone("mixamorig_RightFoot")).origin
+		var slip := feet - (lf2 + rf2) * 0.5
+		slip.y = 0.0
+		var hp := skel.get_bone_pose_position(hips)
+		var parent_i := par[hips]
+		if parent_i >= 0:
+			slip = skel.get_bone_global_pose(parent_i).basis.inverse() * slip
+		skel.set_bone_pose_position(hips, hp + slip)
+		skel.force_update_all_bone_transforms()
+		for bone_name in [
+			"mixamorig_LeftArm", "mixamorig_LeftForeArm", "mixamorig_LeftHand",
+			"mixamorig_RightArm", "mixamorig_RightForeArm", "mixamorig_RightHand",
+		]:
+			if arm_q.has(bone_name):
+				_set_world_q(_bone(bone_name), arm_q[bone_name])
+				skel.force_update_all_bone_transforms()
 
 	func _measure_stance() -> void:
 		stance_ready = true
-		var chest := skel.get_bone_global_pose(_bone("mixamorig_Spine2")).origin
 		var lsh := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin
-		var dir := lsh - chest
+		var rsh := skel.get_bone_global_pose(_bone("mixamorig_RightArm")).origin
+		# Left shoulder toward the throw means the shoulder line itself runs seaward.
+		var dir := lsh - rsh
 		dir.y = 0.0
 		if dir.length_squared() < 1e-6:
 			stance_yaw = 0.0
@@ -599,69 +622,13 @@ class _Baker:
 		stance_yaw = dir.normalized().signed_angle_to(Vector3(0.0, 0.0, 1.0), Vector3.UP)
 		print("MOCAP_SIDEWAYS deg=%.1f" % rad_to_deg(stance_yaw))
 
-	func _reach(up_name: String, mid_name: String, end_name: String, goal: Vector3, pole_hint: Vector3) -> void:
-		var up_i := _bone(up_name)
-		var mid_i := _bone(mid_name)
-		var end_i := _bone(end_name)
-		if up_i < 0 or mid_i < 0 or end_i < 0:
+	func _set_world_q(bone: int, world_q: Quaternion) -> void:
+		if bone < 0:
 			return
-		var hip := skel.get_bone_global_pose(up_i).origin
-		var mid := skel.get_bone_global_pose(mid_i).origin
-		var tip := skel.get_bone_global_pose(end_i).origin
-		var len1 := hip.distance_to(mid)
-		var len2 := mid.distance_to(tip)
-		if len1 < 0.01 or len2 < 0.01:
-			return
-		var to_t := goal - hip
-		if to_t.length_squared() < 1e-8:
-			return
-		var dist := clampf(to_t.length(), absf(len1 - len2) + 0.004, (len1 + len2) * 0.995)
-		var dir := to_t.normalized()
-		var pole := pole_hint - hip
-		if pole.length_squared() < 1e-6:
-			pole = Vector3.UP
-		var ax := dir.cross(pole)
-		if ax.length_squared() < 1e-8:
-			ax = dir.cross(Vector3.UP)
-		ax = ax.normalized()
-		var cos_a := clampf((len1 * len1 + dist * dist - len2 * len2) / (2.0 * len1 * dist), -1.0, 1.0)
-		var sin_a := sqrt(maxf(0.0, 1.0 - cos_a * cos_a))
-		var side_v := ax.cross(dir).normalized()
-		var elbow := hip + dir * (len1 * cos_a) + side_v * (len1 * sin_a)
-		_aim_bone(up_i, mid_i, elbow)
-		skel.force_update_all_bone_transforms()
-		var nk := skel.get_bone_global_pose(mid_i).origin
-		var to_a := goal - nk
-		if to_a.length_squared() < 1e-8:
-			return
-		_aim_bone(mid_i, end_i, nk + to_a.normalized() * len2)
-		skel.force_update_all_bone_transforms()
-
-	func _aim_bone(bone: int, child: int, target: Vector3) -> void:
-		var gb := skel.get_bone_global_pose(bone)
-		var gc := skel.get_bone_global_pose(child)
-		var current := gc.origin - gb.origin
-		var desired := target - gb.origin
-		if current.length_squared() < 1e-8 or desired.length_squared() < 1e-8:
-			return
-		var a := current.normalized()
-		var b := desired.normalized()
-		if a.dot(b) > 0.9995:
-			return
-		var swing := Quaternion.IDENTITY
-		if a.dot(b) < -0.9995:
-			var axis := a.cross(Vector3.UP)
-			if axis.length_squared() < 1e-6:
-				axis = a.cross(Vector3.RIGHT)
-			swing = Quaternion(axis.normalized(), PI)
-		else:
-			swing = Quaternion(a, b)
-		var parent_i := par[bone]
-		var parent_b := Basis.IDENTITY
-		if parent_i >= 0:
-			parent_b = skel.get_bone_global_pose(parent_i).basis
-		var spun := (Basis(swing) * gb.basis).orthonormalized()
-		skel.set_bone_pose_rotation(bone, (parent_b.inverse() * spun).get_rotation_quaternion())
+		var parent_q := Quaternion.IDENTITY
+		if par[bone] >= 0:
+			parent_q = skel.get_bone_global_pose(par[bone]).basis.get_rotation_quaternion()
+		skel.set_bone_pose_rotation(bone, parent_q.inverse() * world_q)
 
 	func _crouch() -> void:
 		var hips := _bone("mixamorig_Hips")
