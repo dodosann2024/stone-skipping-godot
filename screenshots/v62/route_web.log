@@ -1,0 +1,36 @@
+MEADOW grass=306 flowers=39 tris=8124
+STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1
+HUD_VP 390 844
+HUD_VP 390 844
+MEADOW grass=306 flowers=39 tris=8124
+STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1
+HUD_VP 390 845
+HUD_VP 390 845
+MEADOW grass=306 flowers=39 tris=8124
+STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1
+HUD_VP 1826 844
+HUD_VP 1826 844
+MEADOW grass=306 flowers=39 tris=8124
+STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1
+HUD_VP 390 844
+HUD_VP 390 844
+MEADOW grass=306 flowers=39 tris=8124
+STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1
+HUD_VP 390 844
+HUD_VP 390 844
+ROUTE_POS f=300 m=8.9 y=0.78 spd=1.96 w=0.00/1.00 gap=8.8/0.0 scored=212
+ROUTE_POS f=600 m=18.5 y=1.31 spd=1.78 w=0.00/1.00 gap=8.8/0.0 scored=512
+ROUTE_POS f=900 m=28.3 y=3.41 spd=2.18 w=0.00/1.00 gap=4.7/-0.0 scored=796
+ROUTE_POS f=1200 m=38.7 y=4.37 spd=2.30 w=0.00/1.00 gap=5.0/-0.0 scored=1024
+ROUTE_POS f=1500 m=49.1 y=1.72 spd=2.30 w=0.00/1.00 gap=7.4/0.0 scored=1252
+ROUTE_POS f=1800 m=52.9 y=1.38 spd=2.30 w=0.00/1.00 gap=6.6/0.0 scored=1488
+ROUTE_POS f=2100 m=59.6 y=2.61 spd=2.30 w=0.00/1.00 gap=6.6/-0.0 scored=1788
+ROUTE_POS f=2400 m=69.8 y=1.41 spd=0.60 w=0.00/1.00 gap=7.3/0.0 scored=2016
+ROUTE_POS f=2700 m=72.5 y=1.58 spd=2.29 w=0.00/1.00 gap=12.2/0.0 scored=2244
+ROUTE_POS f=3000 m=80.1 y=2.86 spd=2.30 w=0.00/1.00 gap=12.2/0.0 scored=2544
+ROUTE_POS f=3300 m=89.9 y=1.53 spd=2.14 w=0.99/0.02 gap=-0.0/10.2 scored=2764
+ROUTE_POS f=3600 m=91.4 y=1.58 spd=2.30 w=0.00/1.00 gap=5.5/0.0 scored=3024
+ROUTE_POS f=3900 m=100.0 y=2.87 spd=1.62 w=1.00/0.37 gap=-0.0/1.6 scored=3308
+ROUTE_POS f=4200 m=108.8 y=1.53 spd=2.30 w=0.98/0.02 gap=-0.0/8.4 scored=3504
+ROUTE_HIST -1:1664 0:2017 
+ROUTE_DONE m=110.0 stance=3681 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00

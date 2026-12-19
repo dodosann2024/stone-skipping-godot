@@ -411,6 +411,11 @@ func _gallery() -> void:
 	var js: Object = Engine.get_singleton("JavaScriptBridge")
 	var cmd := str(js.call("eval", "(window.__pose==null?'':''+window.__pose)", true))
 	var eye := str(js.call("eval", "(window.__eye==null?'':''+window.__eye)", true))
+	# A native build has the bridge but no page. str(null) is "<null>", which must not zero the throw.
+	if cmd == "<null>" or cmd == "null" or cmd == "Null":
+		cmd = ""
+	if eye == "<null>" or eye == "null" or eye == "Null":
+		eye = ""
 	if cmd == "":
 		if _gallery_cmd != "":
 			_gallery_cmd = ""
@@ -439,7 +444,7 @@ func _gallery() -> void:
 	if mark >= 0:
 		key = cmd.substr(mark + 1)
 	# Stills land on the four poses: deep load, the lagging whip, release, follow.
-	var phase_at := {"ready": 0.0, "windup": 0.40, "whip": 0.50, "release": 0.58, "follow": 0.82}
+	var phase_at := {"ready": 0.0, "windup": 0.36, "whip": 0.48, "release": 0.58, "follow": 0.82}
 	player.boy.arm.phase = float(phase_at.get(key, 0.0))
 	if rig == null:
 		return
@@ -900,23 +905,6 @@ func _throw() -> void:
 		player.face_yaw, 1 if _crouch else 0, hud.aim_yaw_deg(), hud.aim_elev_deg(), hud.aim_power(),
 	])
 	player.boy.arm.start(_crouch)
-
-
-func _throw_release() -> void:
-	await get_tree().create_timer(0.50).timeout
-	if player == null or player.boy == null or player.boy.skel == null:
-		return
-	var skel: Skeleton3D = player.boy.skel
-	var hand := skel.find_bone("mixamorig_RightHand")
-	var origin := player.global_position + Vector3(0, 0.9, 0)
-	if hand >= 0:
-		origin = (skel.global_transform * skel.get_bone_global_pose(hand)).origin
-	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
-	var speed := 10.4 if _crouch else 11.2
-	var lift := 1.15 if _crouch else 1.55
-	_spawn_stone(origin + fwd * 0.25, fwd * speed + Vector3.UP * lift)
-	await get_tree().create_timer(0.7).timeout
-	_on_throw_done()
 
 
 func _on_release(origin: Vector3, velocity: Vector3) -> void:
