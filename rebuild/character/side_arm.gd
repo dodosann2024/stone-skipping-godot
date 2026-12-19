@@ -21,8 +21,10 @@ var _wind_noted := false
 var _pebble_noted := false
 var _bal_phase := -1.0
 var _pose_tag := ""
+var _roll_noted := false
 var _bi: Array[int] = []
 var _head := -2
+var _neck := -2
 var _shoulder := -2
 ## Positive roll around the spine's forward axis drops the right shoulder.
 var _tilt_sign := 1.0
@@ -36,6 +38,7 @@ func start(is_crouch: bool) -> void:
 	_wind_noted = false
 	_pebble_noted = false
 	_pose_tag = ""
+	_roll_noted = false
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -222,10 +225,19 @@ func _process_modification_with_delta(delta: float) -> void:
 	if look_on:
 		gaze = look_point
 	_track_head(skel, 0.9, gaze)
+	# Whip, release and follow-through keep the eyes and the straw hat near
+	# horizon-level. Measured from the posed head, not from the local bone axis.
+	_level_head(skel, s)
 	var held := skel.get_node_or_null("HeldPebble") as MeshInstance3D
 	var pebble_cut := 0.60 if hold else 0.58
 	if held != null and phase < pebble_cut:
+		# Pose writes land only after the skeleton rebuilds. Place from that pose
+		# so a rapid whip cannot leave the stone a frame behind the fingers.
+		skel.force_update_all_bone_transforms()
 		place_pebble(skel, held)
+		var grip := skel.get_node_or_null("PebbleGrip") as Node3D
+		if grip != null:
+			grip.force_update_transform()
 	_audit(skel, s, fwd, shoulder, theta, arm_len, len1, len2, hip_along, deck_y)
 	if playing and not hold and not _fired and phase >= 0.58:
 		_fired = true
@@ -355,7 +367,81 @@ func place_pebble(skel: Skeleton3D, pebble: MeshInstance3D) -> void:
 	pebble.visible = true
 	if phase >= 0.34 and phase < 0.52 and not _pebble_noted:
 		_pebble_noted = true
-		print("PEBBLE pos=%.2f %.2f %.2f" % [pos.x, pos.y, pos.z])
+		var hand := _world(skel, _bi[2])
+		print("PEBBLE pos=%.2f %.2f %.2f hand=%.2f %.2f %.2f d=%.3f" % [pos.x, pos.y, pos.z, hand.x, hand.y, hand.z, pos.distance_to(hand)])
+
+
+func _level_head(skel: Skeleton3D, s: float) -> void:
+	# Ready and the load keep the athletic lean. From the whip onward the
+	# neck and the head take back about 80% of the measured head roll.
+	var level := smoothstep(0.46, 0.52, s)
+	if s < 0.50:
+		_roll_noted = false
+	if level < 0.02:
+		return
+	if _head < -1:
+		_head = _bone(skel, ["mixamorig_Head", "mixamorig:Head"])
+	if _head < 0:
+		return
+	if _neck < -1:
+		_neck = _bone(skel, ["mixamorig_Neck", "mixamorig:Neck"])
+	skel.force_update_all_bone_transforms()
+	var roll := _head_roll(skel)
+	if absf(roll) < deg_to_rad(1.5):
+		return
+	var face := _head_face(skel)
+	if face.length_squared() < 1e-6:
+		return
+	# About 82% back toward horizon. The remaining lean keeps the athletic pose.
+	# Positive lateral elevation is the hat rolled off level; the bone roll
+	# that cancels it has the same sign on this skeleton.
+	var comp := roll * 0.82 * level
+	_roll_bone(skel, _neck, face, comp * 0.45)
+	skel.force_update_all_bone_transforms()
+	face = _head_face(skel)
+	_roll_bone(skel, _head, face, comp * 0.55)
+	skel.force_update_all_bone_transforms()
+	if not _roll_noted and s >= 0.575 and s <= 0.60:
+		_roll_noted = true
+		print("HEAD_ROLL before=%.1f after=%.1f" % [rad_to_deg(roll), rad_to_deg(_head_roll(skel))])
+
+
+func _head_roll(skel: Skeleton3D) -> float:
+	# This Mixamo head is not Y-up / Z-forward. Rest pose puts the face on
+	# bone +X and the lateral axis on bone +Z. Hat roll is that lateral axis
+	# leaving the horizon, not the face pitching down toward the stone.
+	var head_xf := skel.global_transform * skel.get_bone_global_pose(_head)
+	var lateral := head_xf.basis.z
+	if lateral.length_squared() < 1e-6:
+		return 0.0
+	return asin(clampf(lateral.normalized().y, -1.0, 1.0))
+
+
+func _head_face(skel: Skeleton3D) -> Vector3:
+	var head_xf := skel.global_transform * skel.get_bone_global_pose(_head)
+	var face := head_xf.basis.x
+	if face.length_squared() < 1e-6:
+		return Vector3.ZERO
+	return face.normalized()
+
+
+func _roll_bone(skel: Skeleton3D, bone: int, world_axis: Vector3, angle: float) -> void:
+	if bone < 0 or absf(angle) < 0.0008 or world_axis.length_squared() < 1e-6:
+		return
+	var parent_i := skel.get_bone_parent(bone)
+	# Poses are stored in skeleton space. The model node's yaw and scale sit on
+	# global_transform, so a world axis has to be brought back through that basis
+	# before it can roll the neck or the head.
+	var axis_skel: Vector3 = skel.global_transform.basis.inverse() * world_axis
+	var parent_basis := Basis.IDENTITY
+	if parent_i >= 0:
+		parent_basis = skel.get_bone_global_pose(parent_i).basis
+	var local_axis := parent_basis.inverse() * axis_skel
+	if local_axis.length_squared() < 1e-6:
+		return
+	var pose := skel.get_bone_pose(bone)
+	pose.basis = Basis(local_axis.normalized(), angle) * pose.basis
+	skel.set_bone_pose(bone, pose)
 
 
 func _track_head(skel: Skeleton3D, weight: float, point: Vector3) -> void:

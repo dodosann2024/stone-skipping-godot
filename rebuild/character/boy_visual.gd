@@ -22,6 +22,9 @@ var holding := false
 
 
 func _ready() -> void:
+	# Skeleton modifiers, including FootIK, finish after the default process.
+	# Place the held stone after that, or a rapid whip leaves it a frame behind.
+	process_priority = 40
 	var packed := load("res://assets/boy.glb") as PackedScene
 	if packed == null:
 		push_error("boy glb missing")
@@ -92,6 +95,10 @@ func _process(_delta: float) -> void:
 	var cut := 0.60 if arm.hold else 0.58
 	var showing: bool = arm.armed or (arm.playing and arm.phase < cut)
 	if showing:
+		skel.force_update_all_bone_transforms()
+		var grip := skel.get_node_or_null("PebbleGrip") as Node3D
+		if grip != null:
+			grip.force_update_transform()
 		arm.place_pebble(skel, pebble)
 	else:
 		pebble.visible = false
