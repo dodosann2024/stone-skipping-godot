@@ -304,6 +304,7 @@ func _process(delta: float) -> void:
 				player.boy.arm.look_point = _stone.global_position
 	_push_skim()
 	_sync_throw_banner()
+	_note_stone_cam()
 	_prompts(delta)
 	_gallery()
 	_push_aim_guide()
@@ -1230,12 +1231,42 @@ func _on_throw_done() -> void:
 	_release_throw_cam()
 
 
+func _note_stone_cam() -> void:
+	if rig == null:
+		return
+	var live := false
+	var at := Vector3.ZERO
+	if _stone != null and is_instance_valid(_stone) and not _banner_result:
+		var phase := 0.0
+		if player != null and player.boy != null and player.boy.arm != null:
+			phase = player.boy.arm.phase
+		# Engage only after the stone has left the hand. The clip may already
+		# have finished (phase 1.40) while the stone is still skipping.
+		# The follow-through stays on the ready frame. The pan starts once
+		# the stone is actually skipping, so bounce 1 is still in the lane
+		# and the later rings stay in the portrait.
+		if phase >= 0.58 and _stone.skips >= 1:
+			live = true
+			at = _stone.global_position
+	rig.note_stone(at, live)
+
+
 func _release_throw_cam() -> void:
 	if _throwing:
 		return
 	if _stone != null and is_instance_valid(_stone):
 		return
-	if rig != null:
+	if rig == null:
+		return
+	# Stay on the right-rear eye so the look can glide home. A walk still
+	# clears this in _prompts and the camera eases back to the follow pose.
+	var p := player.global_position
+	var ends := IslandData.dock_ends()
+	var on_tee := absf(p.x) < 3.2 and p.z < ends.y + 4.2 and p.z > ends.y - 1.0
+	var moving := player.stick.length() > 0.12 or player.speed > 0.22
+	if on_tee and not moving and not _sitting:
+		rig.framing = "aim"
+	else:
 		rig.framing = ""
 
 
@@ -1448,12 +1479,14 @@ func _pose_shot() -> void:
 	rig.cam.fov = 48.0
 	var cam: Camera3D = rig.cam
 	var tee := Vector3(0.0, Constants.DECK_Y, ends.y + 1.3)
-	if name == "v63cap" or name == "v64cap" or name == "v65cap":
+	if name == "v63cap" or name == "v64cap" or name == "v65cap" or name == "v66cap":
 		var ver := "v63"
 		if name == "v64cap":
 			ver = "v64"
 		elif name == "v65cap":
 			ver = "v65"
+		elif name == "v66cap":
+			ver = "v66"
 		await _v63_capture(tee, ver)
 		print("V63_CAP done")
 		get_tree().quit()
@@ -1783,7 +1816,7 @@ func _v63_capture(tee: Vector3, ver: String = "v63") -> void:
 			if OS.get_environment("V63_FAST") == "1" and stance == "crouch" and tag == "follow":
 				return
 	print("V63_POSES saved")
-	if ver == "v64" or ver == "v65":
+	if ver == "v64" or ver == "v65" or ver == "v66":
 		await _v64_night(out, tee)
 	await _v63_gameplay(out, tee)
 
@@ -1927,7 +1960,7 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 	await _v63_save(out, "14d_stick_land.png")
 	# Live crouch throw. Follow-through, a skip, then the result pill.
 	# A fresh record, so the still shows the three-line pill.
-	if out.ends_with("/v65"):
+	if out.ends_with("/v65") or out.ends_with("/v66"):
 		_best_skips = 0
 		_best_dist = 0.0
 		if hud != null and hud.record != null:
@@ -1945,13 +1978,36 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 			phase = player.boy.arm.phase
 		if not saw_follow and phase >= 0.80 and phase < 1.2:
 			saw_follow = true
+			var skips_now := -1
+			if _stone != null and is_instance_valid(_stone):
+				skips_now = _stone.skips
 			await _v63_save(out, "16_rapid.png")
 		var flying := _stone != null and is_instance_valid(_stone)
-		var chain_at := 4 if out.ends_with("/v65") else 2
+		var chain_at := 2
+		if out.ends_with("/v65"):
+			chain_at = 4
+		elif out.ends_with("/v66"):
+			chain_at = 5
 		if not saw_chain and flying and _stone.skips >= chain_at:
-			saw_chain = true
-			await _v63_save(out, "16_chain.png")
+			var scr := rig.cam.unproject_position(_stone.global_position)
+			var vp := get_viewport().get_visible_rect().size
+			var xf := scr.x / maxf(vp.x, 1.0)
+			var yf := scr.y / maxf(vp.y, 1.0)
+			print("CHAIN_FRAME skips=%d x=%.2f y=%.2f" % [_stone.skips, xf, yf])
+			# v66 waits until the stone is inside the portrait. A later skip
+			# is still a fair chain still if the pan needed another beat.
+			var framed := xf > 0.36 and xf < 0.80 and yf > 0.16 and yf < 0.64
+			if out.ends_with("/v66") and not framed and _stone.skips < 7:
+				pass
+			else:
+				saw_chain = true
+				await _v63_save(out, "16_chain.png")
 		if _banner_result:
+			if out.ends_with("/v66"):
+				for _w in 120:
+					await get_tree().process_frame
+					if rig.pan_home():
+						break
 			await _v63_frames(4)
 			await _v63_save(out, "16_result.png")
 			break

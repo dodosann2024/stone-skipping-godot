@@ -1,0 +1,23 @@
+# 海岛打水漂 · v67
+
+Cut from v66. `docs/index.html` stays on v35. No new gameplay. Do not retune launch speeds, release phase 0.58, walk speeds, or the route soles. Do not decimate `boy_flateyes`. Do not turn VRAM compression or threads on. Heaviest `vis_prim` stays under 93,000. Chinese UI stays `missing=0`. Do not turn the runtime 2-bone solver back on.
+
+「耐玩度要达到3A制作水准，操作细节和画面要细到离谱。新的版本做完要把这个要求放到下一个版本的要求中。直到达到这个水准。」
+
+「打水漂的游戏制作标准我给你一个参考对象。要做到怪物猎人的游戏水准。塞尔达传说旷野之息的流畅度。」
+
+v66 is not that game. The bar above is unchanged.
+
+## What v66 measured, and what it did not
+
+SwiftShader, 390×844, this machine: web route p50 median 133.0 ms, p95 max 145.17 ms, max 148.30 ms. Highest web `vis_prim` 85,714. Meadow frame 83,858. Route `in_1cm=100.0`, `skate_max_cm=0.00`, `walk_skate_cm=0.00`. Walk camera on the route 35°. Throw camera 32° on the true right, 3.03 m, 10.1° down, chest at 40% of the portrait. Native crouch 7 skips / 31.42 m. Native stand on the shipped stills 8 skips / 35.98 m. An earlier run of the same speeds printed 36.20 m. The web determinism line is still 7 / 30.83 m. Glyphs `missing=0`.
+
+The throw is still `throw_crouch`, `throw_crouch_ready`, `throw_stand` and `throw_stand_ready` on the `AnimationPlayer`, 60 keys a second, 1.40 s. `side_arm.gd` only times the clip. The right-rear eye is `Vector3(-fwd.z, 0, fwd.x)`. Do not put it back on `Vector3(fwd.z, 0, -fwd.x)`. Do not start the stone pan before the first bounce, and do not move the throw eye off the tee to chase the stone.
+
+Portrait pier corners came inside 0.5 m, and the portrait walkway stop was 0.32 m from `z=-16`. Landscape corners came inside 0.5 m. One landscape walk reached 0.40 m from `z=-16`, and the foot sample there read `y=0.32`. A repeat stalled on the tee. If the phone walk leaves the boards at the walkway, that is the grounding gap. Do not retune walk speed to hide it.
+
+`16_chain.png` now keeps the skip 5 stone inside the portrait, with a clear near ring and smaller rings farther up the lane. The farthest crown is still a small mark near the horizon. Do not grow those rings back into a white sheet, and do not pan before the first bounce.
+
+The night moon is about 62% of the v65 disc width, with a crisp limb and mare. The shader still does not read `TIME`. The stars do not twinkle. If a phone wants motion in them, it has to be done without rebuilding the radiance cubemap every frame.
+
+The web frame is still about 133 ms. That is the gap. The debug overlay still prints `v63`. Leave it unless a phone is confused by it. The next pass should spend itself on frame time, on the far skip marks that still flatten near the horizon, and on whatever the phone still shows as cheap: the hat through the whip, the far water, the feet. Do not add a mode, a menu, or a new throw.

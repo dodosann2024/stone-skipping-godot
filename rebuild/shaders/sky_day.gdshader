@@ -91,15 +91,24 @@ void sky() {
 	if (night_k > 0.5 && up > 0.0) {
 		vec3 mdir = normalize(vec3(0.0, 0.268, -1.0));
 		float md = max(dot(dir, mdir), 0.0);
-		// Soft disc. The last pass clipped to white.
-		float moon_disc = smoothstep(0.9984, 0.99955, md);
-		float limb = smoothstep(0.9968, 0.9992, md);
-		float halo = pow(md, 22.0);
-		float wide = pow(md, 6.0);
-		col += vec3(0.78, 0.84, 0.93) * moon_disc * 0.40 * night_k;
-		col += vec3(0.62, 0.72, 0.88) * limb * 0.18 * night_k;
-		col += vec3(0.42, 0.55, 0.78) * halo * 0.22 * night_k;
-		col += vec3(0.14, 0.22, 0.38) * wide * 0.12 * night_k;
+		// About 60% of the v65 soft radius (acos 0.9984 is ~3.2°). The limb
+		// is a narrow smoothstep, not the old soft edge. No TIME.
+		float moon_disc = smoothstep(0.99948, 0.99962, md);
+		vec3 moon_rgt = normalize(cross(mdir, vec3(0.0, 1.0, 0.0)));
+		vec3 moon_upv = cross(moon_rgt, mdir);
+		vec2 muv = vec2(dot(dir, moon_rgt), dot(dir, moon_upv)) / 0.024;
+		float mare = fbm(muv * 2.3 + vec2(1.6, 3.4));
+		float pit = smoothstep(0.46, 0.68, fbm(muv * 5.2 + vec2(7.2, 1.8)));
+		float limb_dark = mix(1.0, 0.74, smoothstep(0.42, 1.05, length(muv)));
+		vec3 silver = vec3(0.84, 0.86, 0.90);
+		vec3 warm = vec3(0.72, 0.68, 0.62);
+		vec3 moon_col = mix(warm, silver, smoothstep(0.32, 0.70, mare));
+		moon_col *= limb_dark * (1.0 - pit * 0.16);
+		float halo = pow(md, 48.0);
+		float wide = pow(md, 14.0);
+		col += moon_col * moon_disc * 0.62 * night_k;
+		col += vec3(0.48, 0.58, 0.74) * halo * 0.14 * night_k;
+		col += vec3(0.16, 0.22, 0.34) * wide * 0.07 * night_k;
 
 		// Cells are a few degrees wide so a pinprick survives the radiance bake.
 		float az = atan(dir.x, dir.z);
@@ -119,7 +128,7 @@ void sky() {
 		float spike = (smoothstep(0.03, 0.0, abs(dlt.x)) + smoothstep(0.03, 0.0, abs(dlt.y)));
 		spike *= smoothstep(0.22, 0.04, rd) * on * bright;
 		float elev_fade = smoothstep(0.05, 0.14, up);
-		float moon_mask = 1.0 - smoothstep(0.992, 0.998, md);
+		float moon_mask = 1.0 - smoothstep(0.9984, 0.99962, md);
 		vec3 star_col = mix(vec3(0.82, 0.90, 1.0), vec3(1.0, 0.95, 0.86), step(0.58, hash12(id + 9.0)));
 		float tw = 0.55 + 0.45 * mag;
 		col += star_col * (pin * 0.85 + core * 0.28 + spike * 0.20) * tw * night_k * elev_fade * moon_mask;
