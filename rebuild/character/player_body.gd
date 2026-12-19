@@ -237,8 +237,18 @@ func _nearest_inset(x: float, z: float) -> Vector2:
 	# so a fall from a corner comes back to that corner, not the middle.
 	var margin := 0.22
 	var here := Vector2(x, z)
+	var seam := z_sea + 3.4
+	var half := 1.15
+	if z >= seam - 0.02 and z < seam + 1.25:
+		half = 2.70
+	elif z >= seam + 1.25 and z < seam + 2.65:
+		half = 2.30
+	elif z >= seam + 2.65 and z < seam + 4.25:
+		half = 1.90
+	elif z >= seam + 4.25 and z < seam + 5.85:
+		half = 1.50
 	var main := Vector2(
-		clampf(x, -1.15 + margin, 1.15 - margin),
+		clampf(x, -half + margin, half - margin),
 		clampf(z, z_sea + 0.28, z_shore + 1.6))
 	var tee := Vector2(
 		clampf(x, -3.1 + margin, 3.1 - margin),
@@ -318,4 +328,7 @@ func _route_finish() -> void:
 	print("ROUTE_HIST %s" % hist)
 	print("ROUTE_DONE m=%.1f stance=%d in_1cm=%.1f skate_max_cm=%.2f walk_skate_cm=%.2f shin_min=%.2f" % [
 		route_m, _scored, pct, _skate_max * 100.0, _walk_skate * 100.0, _shin_min])
+	var vp := get_viewport().get_viewport_rid()
+	var vis_pr := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	print("PROFILE route_done vis_prim=%d skate_max_cm=%.2f" % [vis_pr, _skate_max * 100.0])
 	get_tree().quit()

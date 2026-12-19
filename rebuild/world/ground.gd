@@ -150,6 +150,17 @@ func _deck_top(x: float, z: float) -> float:
 	var z_beach := z0 - 0.8
 	if absf(x) <= 3.15 and z >= z1 - 0.25 and z <= z1 + 3.5:
 		return Constants.DECK_Y
+	# Tee corners walk inland on a taper. A straight cut from the right inland
+	# corner is still outside the 1.15 m walkway for several metres.
+	var seam := z1 + 3.4
+	if z >= seam - 0.02 and z <= seam + 1.25 and absf(x) <= 2.70:
+		return Constants.DECK_Y
+	if z >= seam + 1.20 and z <= seam + 2.65 and absf(x) <= 2.30:
+		return Constants.DECK_Y
+	if z >= seam + 2.60 and z <= seam + 4.25 and absf(x) <= 1.90:
+		return Constants.DECK_Y
+	if z >= seam + 4.20 and z <= seam + 5.85 and absf(x) <= 1.50:
+		return Constants.DECK_Y
 	if absf(x) <= 1.2 and z >= z1 - 0.1 and z <= z_beach + 0.15:
 		return Constants.DECK_Y
 	var z_to := z0 + 3.2
@@ -208,8 +219,16 @@ func _add_dock(st: SurfaceTool) -> void:
 	var tee_mid := (seam + tee_sea) * 0.5
 	var tee_len := absf(seam - tee_sea)
 	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, tee_mid), Vector3(6.2, 0.14, tee_len))
-	var walk_mid := (z_beach + seam) * 0.5
-	var walk_len := absf(z_beach - seam)
+	# Neck the tee onto the walkway. The old square seam was a wall for a walk
+	# that left the right inland corner: the boards ended at x=1.15 while the
+	# body was still near x=2.6.
+	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, seam + 0.625), Vector3(5.40, 0.14, 1.25))
+	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, seam + 1.950), Vector3(4.60, 0.14, 1.40))
+	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, seam + 3.450), Vector3(3.80, 0.14, 1.60))
+	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, seam + 5.025), Vector3(3.00, 0.14, 1.55))
+	var walk_from := seam + 5.80
+	var walk_mid := (z_beach + walk_from) * 0.5
+	var walk_len := absf(z_beach - walk_from)
 	_box(st, Vector3(0.0, Constants.DECK_Y - 0.07, walk_mid), Vector3(2.3, 0.14, walk_len))
 	var sand := IslandData.height_at(0.0, z0 + 3.0)
 	var z_from := z_beach

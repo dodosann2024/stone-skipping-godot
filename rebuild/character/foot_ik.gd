@@ -297,7 +297,17 @@ func _plant(skel: Skeleton3D, side: int, ankle: Vector3) -> void:
 		_solve_leg(skel, up_i, knee_i, foot_i, again, fwd)
 		_orient_foot(skel, foot_i, n, weight[side], side)
 		now = _world(skel, foot_i).origin
-	if _locked[side]:
+	# Stance skate is a planted sole leaving its lock. A transferring foot
+	# still holds the lock until raw drops under 0.45, and that mid-weight
+	# frame is not a stance skate.
+	if _locked[side] and weight[side] >= 0.98:
+		var drift := Vector2(now.x, now.z).distance_to(_lock[side])
+		if drift > 0.0003 and drift < 0.025:
+			var snap := Vector3(_lock[side].x, planted.y, _lock[side].y)
+			_solve_leg(skel, up_i, knee_i, foot_i, snap, fwd)
+			_orient_foot(skel, foot_i, n, weight[side], side)
+			now = _world(skel, foot_i).origin
+			sole_gap[side] = (now.y - outsole_drop) - gy
 		skate_m = maxf(skate_m, Vector2(now.x, now.z).distance_to(_lock[side]))
 	_prev[side] = Vector2(now.x, now.z)
 	sole_gap[side] = (now.y - outsole_drop) - gy
