@@ -147,6 +147,10 @@ func _process(delta: float) -> void:
 	else:
 		pitch = clampf(pitch, deg_to_rad(30.0), deg_to_rad(40.0))
 	var fov_goal := 56.0 if sea_eye else (52.0 if framing == "side" else 48.0)
+	# After the first bounce the portrait has to hold both the thrower and
+	# the skip chain. A slightly wider lens does that without moving the eye.
+	if sea_eye and stone_live and follow and not looking:
+		fov_goal = 70.0
 	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 5.0))
 	var chest := _chest()
 	var arm := _arm_dir()
@@ -294,8 +298,10 @@ func _pan_look(eye: Vector3, base_look: Vector3, delta: float) -> Vector3:
 		var view_pitch := atan2(eye.y - look.y, maxf(flat.length(), 0.01))
 		var screen := cam.unproject_position(stone_at)
 		var vp := get_viewport().get_visible_rect().size
-		print("SKIP_PAN pitch=%.1f stone=%.2f %.2f eye=%.2f %.2f %.2f" % [
+		var boy := cam.unproject_position(_chest())
+		print("SKIP_PAN pitch=%.1f stone=%.2f %.2f boy=%.2f %.2f eye=%.2f %.2f %.2f" % [
 			rad_to_deg(view_pitch), screen.x / maxf(vp.x, 1.0), screen.y / maxf(vp.y, 1.0),
+			boy.x / maxf(vp.x, 1.0), boy.y / maxf(vp.y, 1.0),
 			eye.x, eye.y, eye.z,
 		])
 		_pan_noted = true
@@ -305,20 +311,27 @@ func _pan_look(eye: Vector3, base_look: Vector3, delta: float) -> Vector3:
 
 
 func _skip_look(eye: Vector3, stone: Vector3) -> Vector3:
-	# Aim a little short of the stone and a little to his left, so the live
-	# ring sits in the center-right of the open water and the older rings
-	# trail back through the portrait instead of walking off the right edge.
+	# Keep the thrower's follow-through in the lower-left of the portrait
+	# and let the skip chain run across the center-right water. Looking
+	# all the way onto the stone pushed him off the left edge in v66.
 	var water := Vector3(stone.x, 0.08, stone.z)
 	var span := eye.distance_to(water)
-	# Look at the stone itself. Aiming short of it pushes the live ring up
-	# into the horizon, where the later bounces collapse into one sheet.
-	var aim := water
+	var stone_aim := water
 	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
 	var right := Vector3(-fwd.z, 0.0, fwd.x)
-	aim -= right * clampf(span * 0.040, 0.18, 1.15)
-	# A touch lower than the stone so the chain sits in the open water
-	# instead of riding the horizon. Pitch stays inside 5–12°.
-	aim.y -= 0.62
+	stone_aim -= right * clampf(span * 0.028, 0.12, 0.85)
+	stone_aim.y -= 0.48
+	var chest := _chest()
+	# The ready look sits a little to his open side. Holding most of that
+	# frame keeps the silhouette near 10–18% of the portrait width.
+	var hold := chest - right * 0.50 + fwd * 1.48 + Vector3(0.0, -0.26, 0.0)
+	# Blend toward the stone, but keep most of the throw frame so the boy
+	# stays in the lower-left while the chain runs center-right.
+	var w := 0.20
+	var aim := hold.lerp(stone_aim, w)
+	var shift := aim - hold
+	if shift.length() > 2.8:
+		aim = hold + shift.normalized() * 2.8
 	return _clamp_view_pitch(eye, aim)
 
 

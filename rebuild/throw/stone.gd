@@ -230,6 +230,10 @@ func _skip_fx(at: Vector3, plunk: bool) -> void:
 	if _pool != null:
 		var travel := Vector3(velocity.x, 0.0, velocity.z)
 		var power := 0.34 if plunk else clampf(1.05 - float(maxi(skips - 1, 0)) * 0.09, 0.4, 1.0)
+		# Bounces 4–7 sit near the horizon. Keep a little more crown so the
+		# far marks stay readable without growing the rings into a sheet.
+		if not plunk and skips >= 4:
+			power = maxf(power, 0.58)
 		_pool.burst(at, plunk, travel, power)
 
 

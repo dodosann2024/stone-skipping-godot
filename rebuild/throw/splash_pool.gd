@@ -138,6 +138,7 @@ func _step(node: MeshInstance3D, delta: float) -> void:
 		var kind := str(node.get_meta("kind", ""))
 		var hold := 1.0 - smoothstep(0.78, 1.0, u)
 		var peak := 0.92
+		var glint_boost := 0.0
 		if kind == "ripple":
 			# Gentle fade across the life. The newest ring stays crisp.
 			hold = 1.0 - smoothstep(0.28, 1.0, u)
@@ -145,6 +146,12 @@ func _step(node: MeshInstance3D, delta: float) -> void:
 		elif kind == "plume":
 			hold = 1.0 - smoothstep(0.18, 0.9, u)
 			peak = 0.9
+			# Later crowns are smaller in world size. Lift the glint so a
+			# bounce near the horizon still reads as a white splash.
+			var sz := float(node.get_meta("size", 1.0))
+			if sz < 0.78:
+				peak = 0.98
+				glint_boost = 0.10
 		elif kind == "dash":
 			hold = 1.0 - smoothstep(0.4, 1.0, u)
 			peak = 0.5
@@ -157,7 +164,7 @@ func _step(node: MeshInstance3D, delta: float) -> void:
 		c.r = lerpf(0.90, 1.0, glint)
 		c.g = lerpf(0.98, 0.96, glint)
 		c.b = lerpf(1.0, 0.82, glint)
-		c.a = clampf(hold * peak + glint * 0.22, 0.0, 1.0)
+		c.a = clampf(hold * peak + glint * 0.22 + glint_boost, 0.0, 1.0)
 		mat.albedo_color = c
 	if life <= 0.0:
 		_hide(node)
@@ -184,6 +191,9 @@ func _pose(node: MeshInstance3D, u: float) -> void:
 		var h := lerpf(0.16, 0.58, size) * maxf(pop, 0.12) * maxf(fall, 0.0)
 		var w := lerpf(0.34, 0.72, size)
 		var fwd := lerpf(0.28, 0.55, size)
+		if size < 0.78:
+			h *= 1.18
+			w *= 1.10
 		_place_plume(node, at, dir, w, h, fwd)
 	elif kind == "dash":
 		_place_dash(node, at, dir, lerpf(0.72, 1.12, size))
@@ -248,8 +258,11 @@ func _readable_radial(at: Vector3, radial: float, size: float) -> float:
 		vp_h = 844.0
 	var px_per_rad := vp_h / maxf(deg_to_rad(cam.fov), 0.2)
 	var minor := (2.0 * radial * sin_d / dist) * px_per_rad
-	if minor < 7.0:
-		radial = minf(cap, radial * 7.0 / maxf(minor, 0.4))
+	var want_px := 7.0
+	if size < 0.78:
+		want_px = 8.4
+	if minor < want_px:
+		radial = minf(cap, radial * want_px / maxf(minor, 0.4))
 	return minf(radial, cap)
 
 

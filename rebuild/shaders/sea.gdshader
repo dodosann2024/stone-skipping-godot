@@ -142,13 +142,13 @@ vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col, float cam) {
 	}
 	float along = clamp(dot(p - a, ab) / len2, 0.0, 1.0);
 	float side = length(p - (a + ab * along));
-	// A thread of foam between bounces, not a sheet that joins them.
-	float width = max(_px(cam) * 0.32, 0.05);
+	// A faint mist thread. The old 0.42 mix read as a white laser on the water.
+	float width = max(_px(cam) * 0.18, 0.028);
 	float core = exp(-pow(side / width, 2.0));
-	float fade = pow(1.0 - smoothstep(0.15, 4.0, age), 1.05);
-	float ends = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.88, 1.0, along));
-	float k = clamp(core * fade * max(ends, 0.35), 0.0, 0.42);
-	return mix(col, vec3(0.96, 0.99, 1.0), k);
+	float fade = pow(1.0 - smoothstep(0.12, 2.4, age), 1.35);
+	float ends = smoothstep(0.0, 0.10, along) * (1.0 - smoothstep(0.82, 1.0, along));
+	float k = clamp(core * fade * max(ends, 0.12), 0.0, 0.045);
+	return mix(col, vec3(0.90, 0.96, 1.0), k);
 }
 
 vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col, float cam, inout float mk) {
@@ -160,7 +160,7 @@ vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col, float cam, inout flo
 		dir = vec2(0.0, -1.0);
 	}
 	dir = normalize(dir);
-	col = _foam_seg(p, a.xy - dir * 0.85, a.xy + dir * 0.12, t - a.z, col, cam);
+	col = _foam_seg(p, a.xy - dir * 0.42, a.xy + dir * 0.08, t - a.z, col, cam);
 	float age = t - a.z;
 	float fade = pow(1.0 - smoothstep(0.05, 4.0, age), 1.02);
 	// One small ring. Kept well under the 4–6 m gap so bounces stay separate.
@@ -192,19 +192,14 @@ vec3 skim_wake(vec2 p, float t, vec3 col, float cam, inout float mk) {
 	col = _point_wake(p, trail5, td5, t, col, cam, mk);
 	col = _point_wake(p, trail6, td6, t, col, cam, mk);
 	col = _point_wake(p, trail7, td7, t, col, cam, mk);
-	col = _join(p, t, col, trail0, trail1, cam);
-	col = _join(p, t, col, trail1, trail2, cam);
-	col = _join(p, t, col, trail2, trail3, cam);
-	col = _join(p, t, col, trail3, trail4, cam);
-	col = _join(p, t, col, trail4, trail5, cam);
-	col = _join(p, t, col, trail5, trail6, cam);
-	col = _join(p, t, col, trail6, trail7, cam);
+	// Bounce rings stay separate. The flight arc is the air ribbon, not a
+	// join line sitting on the water.
 	// A short head on the stone itself, between the bounces.
 	vec2 vel = skim.zw;
 	float spd = length(vel);
 	if (spd > 1.2) {
 		vec2 dir = vel / spd;
-		col = _foam_seg(p, skim.xy - dir * 1.6, skim.xy + dir * 0.12, 0.12, col, cam);
+		col = _foam_seg(p, skim.xy - dir * 0.55, skim.xy + dir * 0.08, 0.12, col, cam);
 	}
 	return col;
 }

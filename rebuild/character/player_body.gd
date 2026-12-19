@@ -205,13 +205,18 @@ func _should_return_to_deck() -> bool:
 	# The shore ramp is the way onto the island. Only the flat pier pulls back.
 	if z > ends.x - 1.8 or z < ends.y + 0.3:
 		return false
-	# Only a real drop into the water. A 20 cm bobble used to yank him off a corner.
-	if global_position.y > Constants.DECK_Y - 0.55:
-		return false
 	var spot := _nearest_inset(global_position.x, global_position.z)
 	if spot.x < -900.0:
 		return false
-	return Vector2(global_position.x, global_position.z).distance_to(spot) < 1.3
+	var here := Vector2(global_position.x, global_position.z)
+	# The old gate ignored any drop smaller than 0.55 m, so a landscape step
+	# off the walkway that landed at y=0.32 stayed there. A later shove left
+	# him at y=0.70 with one sole off the plank. Deck samples sit at y=0.78.
+	# Pull back once the body drops below 0.74. Do not yank him while the
+	# soles are still on the boards: that snap is a skate.
+	if global_position.y > Constants.DECK_Y - 0.06:
+		return false
+	return here.distance_to(spot) < 1.3
 
 
 func _pull_deck(p: Vector3) -> Vector3:
