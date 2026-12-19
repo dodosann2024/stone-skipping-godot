@@ -18,11 +18,11 @@ Same machine. Native capture at 390×844. Web route and the four tee corners in 
 
 Glyph check: `checked chars=488 font_glyphs=488 missing=0`.
 
-Native meadow `vis_prim` on the capture that wrote these stills was **83,886**. The web route's highest `vis_prim` was **84,514**. Both are under 93,000.
+Native meadow `vis_prim` on the capture that wrote these stills was **83,900**. The web route's highest `vis_prim` was **84,514**. Both are under 93,000.
 
 Web route, the full 110 m pass:
 
-`ROUTE_DONE m=110.0 stance=3688 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00`
+`ROUTE_DONE m=110.0 stance=3704 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00`
 
 Native headless route on the same bake:
 
@@ -30,23 +30,23 @@ Native headless route on the same bake:
 
 Walk camera on the pier passes stayed at 35°, inside 30–40°. Throw camera on the posed frames: `az=32.0 pitch=10.1 dist=3.03`. Pitch is inside 5–12°.
 
-Native crouch, same speeds: 7 skips / 31.42 m. Native stand: 8 skips / 35.71 m. `16_result.png` reads `弹跳 7 次 / 31.4 米`. The chain frame holds the boy at `boy=0.10`, with the skip-4 stone at `x=0.89`.
+Native crouch, same speeds: 7 skips / 30.53 m. Native stand: 8 skips / 35.53 m. `16_result.png` reads `弹跳 7 次 / 30.5 米`. The stand banner reads `弹跳 8 次 / 35.5 米`.
 
 Portrait 390×844, one load, all four tee corners, then the walkway:
 
 - sea_left corner `-2.83,-29.82`, walk `0.03,-16.53`
-- sea_right corner `2.74,-29.89`, walk `0.18,-16.14`
+- sea_right corner `2.74,-29.90`, walk `0.18,-16.15`
 - in_right corner `2.70,-26.71`, walk `0.24,-16.47`
-- in_left corner `-2.74,-26.86`, walk `0.09,-16.23`
+- in_left corner `-2.74,-26.86`, walk `0.03,-16.49`
 
 `SEAM_DONE corners failed=0`.
 
 Landscape 844×390, one load:
 
-- sea_left corner `-2.83,-29.82`, walk `0.03,-16.53`
-- sea_right corner `2.73,-29.85`, walk `0.17,-16.14`
+- sea_left corner `-2.83,-29.83`, walk `0.13,-16.08`
+- sea_right corner `2.73,-29.85`, walk `0.17,-16.13`
 - in_right corner `2.70,-26.71`, walk `0.24,-16.47`
-- in_left corner `-2.68,-26.65`, walk `0.12,-16.13`
+- in_left corner `-2.74,-26.86`, walk `0.09,-16.23`
 
 `SEAM_DONE land failed=0`.
 
@@ -54,26 +54,26 @@ The tee now necks onto the walkway with a taper, and the walk inset follows that
 
 ## Throw
 
-`throw_clips.gd` reads `124_02.bvh`. The leg kick before frame 345 is not in the clip. Ready is source frame 388, after the left foot is down and the right hand is still back. Frame 407 is the peak right-hand step, 0.1257 in skeleton space. Frame 409 is the farthest forward hand in that snap, `z=0.036`. Frame 410 is phase 0.58: hand `z=0.031`, just after the snap, with the arm out in front. Follow is frame 446.
+`throw_clips.gd` reads `124_02.bvh`. The leg kick before frame 345 is not in the clip. Ready is source frame 388. That frame is mid wind-up and the mocap trunk pitches back, so the bake yaws the stance side-on (`MOCAP_SIDEWAYS deg=-52.2`) and then pitches the spine forward until the chest sits over the hips. The ready still is upright, feet apart, weight on the back leg. It does not lean backward.
 
-The bake yaws the body until the shoulder line runs seaward (`MOCAP_SIDEWAYS deg=-52.2`), puts the mocap arm rotations back, then leans the trunk toward the throwing side: 28° standing, 26° crouched. The right shoulder drops 8°. The right hand is pitched in the vertical plane of its current reach down to hip height, so a hand that is back stays back and a hand that is seaward stays seaward. The left arm stays aimed at the ready frame and drops as the counterweight through the whip. There is no runtime two-bone solve.
+Phase 0.48 is the wide sidearm at frame 406. Phase 0.58 stays 0.58 and is now frame 408: the right elbow is open about 153°, and the hand is 0.278 m ahead of the shoulder, still holding the flat stone out over the water. Follow is frame 462, phase 0.82, the arm sweeping across the chest after the release. Heading yaw stays locked to frames 410 and 409 (`MOCAP_YAW deg=-81.12`).
 
-Stand audit, world metres, sea is more negative `z`:
+The bake leans the trunk toward the throwing side: 28° standing, 26° crouched. The right shoulder drops 8°. The right hand is pitched in the vertical plane of its current reach down to hip height. The left arm is a bake-time reach. On this side-on stance the shoulder line runs along skeleton Z, so a +Z target stuck the left hand straight out beside the body. The ready and windup hand now aims across that shoulder line, signed to the head, about 0.18 m seaward and a little below the shoulder. From just before the whip the hand tucks beside the left ribs. Measured left-elbow angles on the stand bake: ready 137°, windup 123°, whip 91°, release 89°, follow 81°. There is no runtime two-bone solve.
 
-- ready: right shoulder `z=-28.26`, right hand `z=-28.11`, hand back and `y=1.43`
+The crouch uses the same retarget, drops the hips 15 cm, and closes both knees to about 136°. Ready span is 0.42 m crouched and 0.33 m standing. Both sandals stay on the deck. The crouched throw-camera still is shorter than the stand, and the side zoom shows the half-squat.
+
+Stand audit, world metres:
+
+- ready: left shoulder `z=-28.62`, right shoulder `z=-28.38`, right hand `x=0.13 y=1.44`
 - whip: right hand `x=0.63`, shoulder `x=0.34`, hand `y=1.42`
-- release: right shoulder `z=-28.34`, right hand `z=-28.62`, hand `y=1.42`, shoulder `y=1.43`
-
-The release hand is seaward of the shoulder and level with it. The side audit shows that arm out in front of the body, the stone leaving flat, the arm parallel to the water. The throw-camera whip shows the same horizontal reach. The crouch uses the same retarget, then drops the hips 11 cm and bends the knees. The knees stay apart. It is not a separate crouched capture.
+- release: right hand `x=0.44 y=1.42`, ahead of the shoulder
 
 `screenshots/v69/audit_front.jpg`, `audit_side.jpg` and `audit_back.jpg` are the five phases from those three sides. `throw_cam_crouch.jpg` and `throw_cam_stand.jpg` are the same phases from the right-rear throw camera.
 
 ## What the stills still miss
 
-The front audit looks from the sea. At release the throwing arm points toward that camera, so the reach foreshortens and the arm reads as a line behind the torso. The side audit is the view that shows the seaward extension. The back audit and both throw cameras are covered by the straw hat: at release the brim hides the head, and the rear zoom is mostly hat. The head still turns toward the sea through the whip.
+The front audit looks from the sea. At the whip the throwing arm points toward that camera, so the reach foreshortens. The side audit looks down the same arm, so the whip stone sits in front of the chest even though the hand is out. The throw-camera release is the view that shows the arm still extended with the stone. The back audit and both throw cameras are covered by the straw hat: at release the brim hides the head.
 
-The follow-through folds the chest forward. The side follow shows the arm across the body. The result still, taken later, shows the boy bent over the front leg. That fold is the lean plus the mocap finish, not a second clip.
-
-The crouch is the stand retarget plus a hip drop and a knee bend. The ready stance span on the stand bake is about 0.25 m. The feet are apart. They are not a wide champion stride.
+The follow-through folds the chest forward. The side follow is cropped by that camera. The result still, taken later, shows the boy bent over the front leg.
 
 The game is not yet Monster Hunter in the picture, and the walk is not yet Breath of the Wild.

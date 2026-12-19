@@ -14,12 +14,15 @@ const BAKED_PATH := "res://character/throw_mocap.res"
 
 ## Source frames on the 120 fps clip, after the leg-kick.
 ## Frame 388: left foot is down, right hand is still back, shoulders opening.
-## Frame 407 is peak wrist speed. Frame 410 is the forward seaward extension.
-## Phase 0.58 sits on frame 410. Follow 446 is the cross-body finish.
+## The ready lean-back is removed in the bake. Phase 0.48 is the wide sidearm
+## at frame 406. Phase 0.58 is frame 408, arm still extended seaward, before
+## the hand folds in. Follow 462 puts phase 0.82 on the cross-body finish.
 const FRAME_READY := 388
-const FRAME_PEAK := 410
-const FRAME_FOLLOW := 446
-const FRAME_IDLE_A := 384
+const FRAME_WHIP := 406
+const FRAME_PEAK := 408
+const FRAME_FOLLOW := 462
+const FRAME_HEADING := 410
+const FRAME_IDLE_A := 386
 const FRAME_IDLE_B := 392
 
 const MAP := {
@@ -259,6 +262,7 @@ class _Baker:
 	var mapped_src: Array[int] = []
 	var stance_yaw := 0.0
 	var stance_ready := false
+	var plant_deck := -999.0
 
 	func setup(skeleton: Skeleton3D, idle: Animation, motion: _Bvh) -> void:
 		skel = skeleton
@@ -303,6 +307,7 @@ class _Baker:
 		print("MOCAP_RETARGET scale=%.5f ready_hip=%s mix_hip=%s" % [scale, ready_hip, mix_hip])
 
 	func bake_throw(crouch: bool) -> Animation:
+		plant_deck = -999.0
 		var anim := Animation.new()
 		anim.length = DUR
 		anim.loop_mode = Animation.LOOP_NONE
@@ -316,6 +321,7 @@ class _Baker:
 		return anim
 
 	func bake_ready(crouch: bool) -> Animation:
+		plant_deck = -999.0
 		var anim := Animation.new()
 		anim.length = READY_LEN
 		anim.loop_mode = Animation.LOOP_LINEAR
@@ -331,9 +337,12 @@ class _Baker:
 
 	func _pose_time(t: float, crouch: bool) -> void:
 		var s := clampf(t, 0.0, DUR)
-		if s <= RELEASE:
-			var u := s / RELEASE
-			var frame := lerpf(float(FRAME_READY), float(FRAME_PEAK), u)
+		if s <= 0.48:
+			var frame := lerpf(float(FRAME_READY), float(FRAME_WHIP), s / 0.48)
+			_pose_frame_f(frame, crouch)
+		elif s <= RELEASE:
+			var u := (s - 0.48) / (RELEASE - 0.48)
+			var frame := lerpf(float(FRAME_WHIP), float(FRAME_PEAK), u)
 			_pose_frame_f(frame, crouch)
 		elif s <= 1.05:
 			var u2 := (s - RELEASE) / (1.05 - RELEASE)
@@ -353,6 +362,8 @@ class _Baker:
 			for i in n:
 				skel.set_bone_pose_rotation(i, q_follow[i].slerp(skel.get_bone_pose_rotation(i), u3))
 				skel.set_bone_pose_position(i, p_follow[i].lerp(skel.get_bone_pose_position(i), u3))
+			skel.force_update_all_bone_transforms()
+			_plant_feet(FRAME_FOLLOW)
 			return
 
 	func _pose_frame_f(frame: float, crouch: bool) -> void:
@@ -373,6 +384,13 @@ class _Baker:
 		for i in n:
 			skel.set_bone_pose_rotation(i, q0[i].slerp(skel.get_bone_pose_rotation(i), u))
 			skel.set_bone_pose_position(i, p0[i].lerp(skel.get_bone_pose_position(i), u))
+		# Blending two planted frames can lift a sandal. Seat both feet again.
+		skel.force_update_all_bone_transforms()
+		_plant_feet(f0)
+		if crouch:
+			_bend_knees()
+			skel.force_update_all_bone_transforms()
+			_plant_feet(f0)
 
 	func _pose_frame(frame: int, crouch: bool) -> void:
 		var fk: Array = bvh.fk(frame)
@@ -418,8 +436,44 @@ class _Baker:
 		skel.force_update_all_bone_transforms()
 		_sideways()
 		skel.force_update_all_bone_transforms()
+		_upright_early(frame)
+		skel.force_update_all_bone_transforms()
+		_widen_stance(crouch)
+		skel.force_update_all_bone_transforms()
+		if crouch:
+			_bend_knees()
+			skel.force_update_all_bone_transforms()
+			# Open the bent knees outward so the half-squat reads from the throw camera.
+			_swing_leg_out("mixamorig_LeftUpLeg", "mixamorig_LeftFoot", 8.0)
+			_swing_leg_out("mixamorig_RightUpLeg", "mixamorig_RightFoot", 8.0)
+			skel.force_update_all_bone_transforms()
+			_bend_knees()
+			skel.force_update_all_bone_transforms()
+			_plant_feet(frame)
+			skel.force_update_all_bone_transforms()
+			_bend_knees()
+			skel.force_update_all_bone_transforms()
 		_sidearm_slot(crouch, frame)
 		skel.force_update_all_bone_transforms()
+		# Sidearm lean can put a little pitch back. Take the ready lean out again.
+		_upright_early(frame)
+		skel.force_update_all_bone_transforms()
+		# Uprighting lifts the throwing arm with the chest. Put the hand back
+		# on the waist slot without leaning the trunk again.
+		var waist := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin.y + (0.04 if crouch else 0.06)
+		_level_arm("mixamorig_RightArm", "mixamorig_RightHand", waist)
+		skel.force_update_all_bone_transforms()
+		_left_arm(frame)
+		skel.force_update_all_bone_transforms()
+		# The pitch stride and the crouch bend both leave a sandal in the air.
+		# Put both feet back on the ready deck, then keep the crouch knees bent.
+		_plant_feet(frame)
+		skel.force_update_all_bone_transforms()
+		if crouch:
+			_bend_knees()
+			skel.force_update_all_bone_transforms()
+			_plant_feet(frame)
+			skel.force_update_all_bone_transforms()
 
 	func yaw_q() -> Quaternion:
 		return yaw.get_rotation_quaternion()
@@ -561,8 +615,8 @@ class _Baker:
 		var hips := int(bvh.index["Hips"])
 		var hand := int(bvh.index["RightHand"])
 		# Release travels +Z in this clip. Keep that heading on skeleton +Z.
-		var peak: Array = bvh.fk(FRAME_PEAK)
-		var prev: Array = bvh.fk(FRAME_PEAK - 1)
+		var peak: Array = bvh.fk(FRAME_HEADING)
+		var prev: Array = bvh.fk(FRAME_HEADING - 1)
 		var vel: Vector3 = peak[1][hand] - prev[1][hand]
 		vel.y = 0.0
 		if vel.length_squared() < 1e-6:
@@ -583,11 +637,6 @@ class _Baker:
 		var hips_y := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin.y
 		var waist := hips_y + (0.04 if crouch else 0.06)
 		_level_arm("mixamorig_RightArm", "mixamorig_RightHand", waist)
-		# Ready keeps the left arm aimed seaward. Through the whip it drops
-		# as the counterweight instead of staying up like a pitcher's glove.
-		var lsh_y := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin.y
-		var pull := smoothstep(float(FRAME_READY), float(FRAME_PEAK), float(frame))
-		_level_arm("mixamorig_LeftArm", "mixamorig_LeftHand", lerpf(lsh_y, hips_y + 0.16, pull))
 
 	func _drop_throw_shoulder(deg: float) -> void:
 		var sh := _bone("mixamorig_RightShoulder")
@@ -747,15 +796,327 @@ class _Baker:
 		var hips := _bone("mixamorig_Hips")
 		if hips >= 0:
 			var hp := skel.get_bone_pose_position(hips)
-			hp.y -= 0.11
+			# Drop enough that the runtime shoulder still sits about 16 cm under the stand.
+			hp.y -= 0.150
 			skel.set_bone_pose_position(hips, hp)
-		# Deeper knees, wide stance. Do not pitch the chest onto the boards.
-		_add_local("mixamorig_LeftUpLeg", Vector3.RIGHT, 32.0)
-		_add_local("mixamorig_RightUpLeg", Vector3.RIGHT, 32.0)
-		_add_local("mixamorig_LeftLeg", Vector3.RIGHT, -52.0)
-		_add_local("mixamorig_RightLeg", Vector3.RIGHT, -52.0)
-		_add_local("mixamorig_Spine", Vector3.RIGHT, 4.0)
+		# Half-squat. The thigh and shin axes are the local bend, not a chest fold.
+		_add_local("mixamorig_LeftUpLeg", Vector3.RIGHT, 28.0)
+		_add_local("mixamorig_RightUpLeg", Vector3.RIGHT, 28.0)
+		_add_local("mixamorig_LeftLeg", Vector3.RIGHT, -36.0)
+		_add_local("mixamorig_RightLeg", Vector3.RIGHT, -36.0)
+		_add_local("mixamorig_Spine", Vector3.RIGHT, 3.0)
 		_add_local("mixamorig_Spine1", Vector3.RIGHT, 2.0)
+
+	func _upright_early(frame: int) -> void:
+		# Frame 388 is pitched back, head almost level with the chest. Pitch the
+		# trunk forward around the shoulder line until the chest sits over the
+		# hips. Fade the correction out before the whip so the throw can open.
+		var fade := 1.0 - smoothstep(float(FRAME_READY), float(FRAME_READY + 16), float(frame))
+		if frame < FRAME_READY:
+			fade = 1.0
+		if fade < 0.02:
+			return
+		var hips := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin
+		var lsh := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin
+		var rsh := skel.get_bone_global_pose(_bone("mixamorig_RightArm")).origin
+		var chest := (lsh + rsh) * 0.5
+		var lean := chest - hips
+		var flat := Vector3(lean.x, 0.0, lean.z)
+		var tilt := flat.length()
+		# Stop once the chest is stacked over the hips. A bigger pitch turns
+		# the ready stance around and the sea camera sees his back.
+		if tilt < 0.03:
+			return
+		var height := maxf(lean.y, 0.05)
+		var deg := clampf(rad_to_deg(atan2(tilt, height)) * 0.92 * fade, 0.0, 52.0)
+		if deg < 1.0:
+			return
+		var axis := flat.normalized().cross(Vector3.UP)
+		if axis.length_squared() < 1e-6:
+			return
+		axis = axis.normalized()
+		var probe := Quaternion(axis, deg_to_rad(4.0)) * lean
+		if Vector2(probe.x, probe.z).length() > tilt:
+			axis = -axis
+		_rotate_world_axis(_bone("mixamorig_Spine"), axis, deg * 0.72)
+		_rotate_world_axis(_bone("mixamorig_Spine1"), axis, deg * 0.28)
+		skel.force_update_all_bone_transforms()
+
+	func _bend_knees() -> void:
+		# Close each knee toward a half-squat. Interior near 140° is about 40°
+		# of bend, deep enough to read shorter than the stand without folding flat.
+		_bend_one_knee("mixamorig_LeftUpLeg", "mixamorig_LeftLeg", "mixamorig_LeftFoot", 136.0)
+		_bend_one_knee("mixamorig_RightUpLeg", "mixamorig_RightLeg", "mixamorig_RightFoot", 136.0)
+
+	func _bend_one_knee(up_name: String, knee_name: String, foot_name: String, want: float) -> void:
+		var up := _bone(up_name)
+		var knee := _bone(knee_name)
+		var foot := _bone(foot_name)
+		if up < 0 or knee < 0 or foot < 0:
+			return
+		for _pass in 6:
+			skel.force_update_all_bone_transforms()
+			var hp := skel.get_bone_global_pose(up).origin
+			var kp := skel.get_bone_global_pose(knee).origin
+			var fp := skel.get_bone_global_pose(foot).origin
+			var interior := rad_to_deg((hp - kp).normalized().angle_to((fp - kp).normalized()))
+			if interior <= want + 1.5:
+				return
+			var thigh := kp - hp
+			var shin := fp - kp
+			var axis := thigh.cross(shin)
+			if axis.length_squared() < 1e-6:
+				axis = thigh.cross(Vector3.RIGHT)
+			if axis.length_squared() < 1e-6:
+				return
+			axis = axis.normalized()
+			var step := clampf(interior - want, 2.0, 8.0)
+			var probe := Quaternion(axis, deg_to_rad(step)) * shin
+			var probed := rad_to_deg((hp - kp).normalized().angle_to(probe.normalized()))
+			if probed > interior:
+				axis = -axis
+			_rotate_world_axis(knee, axis, step)
+
+	func _plant_feet(frame: int) -> void:
+		var lf_i := _bone("mixamorig_LeftFoot")
+		var rf_i := _bone("mixamorig_RightFoot")
+		if lf_i < 0 or rf_i < 0:
+			return
+		skel.force_update_all_bone_transforms()
+		var lf := skel.get_bone_global_pose(lf_i).origin
+		var rf := skel.get_bone_global_pose(rf_i).origin
+		if plant_deck < -100.0 and frame <= FRAME_READY:
+			plant_deck = minf(lf.y, rf.y)
+		if plant_deck < -100.0:
+			plant_deck = minf(lf.y, rf.y)
+		if absf(lf.y - plant_deck) > 0.003:
+			_solve_crouch_leg("mixamorig_LeftUpLeg", "mixamorig_LeftLeg", "mixamorig_LeftFoot", Vector3(lf.x, plant_deck, lf.z))
+		if absf(rf.y - plant_deck) > 0.003:
+			_solve_crouch_leg("mixamorig_RightUpLeg", "mixamorig_RightLeg", "mixamorig_RightFoot", Vector3(rf.x, plant_deck, rf.z))
+		# Pulling a lifted foot down can buckle a knee. Open anything tighter
+		# than the half-squat, then put the feet back on the deck.
+		_open_pinched_knee("mixamorig_LeftUpLeg", "mixamorig_LeftLeg", "mixamorig_LeftFoot")
+		_open_pinched_knee("mixamorig_RightUpLeg", "mixamorig_RightLeg", "mixamorig_RightFoot")
+		skel.force_update_all_bone_transforms()
+		lf = skel.get_bone_global_pose(lf_i).origin
+		rf = skel.get_bone_global_pose(rf_i).origin
+		if absf(lf.y - plant_deck) > 0.003:
+			_solve_crouch_leg("mixamorig_LeftUpLeg", "mixamorig_LeftLeg", "mixamorig_LeftFoot", Vector3(lf.x, plant_deck, lf.z))
+		if absf(rf.y - plant_deck) > 0.003:
+			_solve_crouch_leg("mixamorig_RightUpLeg", "mixamorig_RightLeg", "mixamorig_RightFoot", Vector3(rf.x, plant_deck, rf.z))
+		skel.force_update_all_bone_transforms()
+		lf = skel.get_bone_global_pose(lf_i).origin
+		rf = skel.get_bone_global_pose(rf_i).origin
+		var miss := ((lf.y - plant_deck) + (rf.y - plant_deck)) * 0.5
+		if absf(miss) > 0.004:
+			_nudge_hips_y(-miss)
+			skel.force_update_all_bone_transforms()
+			lf = skel.get_bone_global_pose(lf_i).origin
+			rf = skel.get_bone_global_pose(rf_i).origin
+			_solve_crouch_leg("mixamorig_LeftUpLeg", "mixamorig_LeftLeg", "mixamorig_LeftFoot", Vector3(lf.x, plant_deck, lf.z))
+			_solve_crouch_leg("mixamorig_RightUpLeg", "mixamorig_RightLeg", "mixamorig_RightFoot", Vector3(rf.x, plant_deck, rf.z))
+
+	func _nudge_hips_y(dy: float) -> void:
+		var hips := _bone("mixamorig_Hips")
+		if hips < 0 or absf(dy) < 0.001:
+			return
+		var hp := skel.get_bone_pose_position(hips)
+		var parent_i := par[hips]
+		var delta := Vector3(0.0, dy, 0.0)
+		if parent_i >= 0:
+			delta = skel.get_bone_global_pose(parent_i).basis.inverse() * delta
+		skel.set_bone_pose_position(hips, hp + delta)
+
+	func _open_pinched_knee(up_name: String, knee_name: String, foot_name: String) -> void:
+		var up := _bone(up_name)
+		var knee := _bone(knee_name)
+		var foot := _bone(foot_name)
+		if up < 0 or knee < 0 or foot < 0:
+			return
+		skel.force_update_all_bone_transforms()
+		var hp := skel.get_bone_global_pose(up).origin
+		var kp := skel.get_bone_global_pose(knee).origin
+		var fp := skel.get_bone_global_pose(foot).origin
+		var interior := rad_to_deg((hp - kp).normalized().angle_to((fp - kp).normalized()))
+		if interior >= 124.0:
+			return
+		for _pass in 8:
+			skel.force_update_all_bone_transforms()
+			hp = skel.get_bone_global_pose(up).origin
+			kp = skel.get_bone_global_pose(knee).origin
+			fp = skel.get_bone_global_pose(foot).origin
+			interior = rad_to_deg((hp - kp).normalized().angle_to((fp - kp).normalized()))
+			if interior >= 132.0:
+				return
+			var thigh := kp - hp
+			var shin := fp - kp
+			var axis := thigh.cross(shin)
+			if axis.length_squared() < 1e-6:
+				return
+			axis = axis.normalized()
+			var step := clampf(136.0 - interior, 2.0, 8.0)
+			var probe := Quaternion(axis, deg_to_rad(step)) * shin
+			var probed := rad_to_deg((hp - kp).normalized().angle_to(probe.normalized()))
+			if probed < interior:
+				axis = -axis
+			_rotate_world_axis(knee, axis, step)
+
+	func _solve_crouch_leg(up_name: String, knee_name: String, foot_name: String, goal: Vector3) -> void:
+		var up := _bone(up_name)
+		var knee := _bone(knee_name)
+		var foot := _bone(foot_name)
+		if up < 0 or knee < 0 or foot < 0:
+			return
+		skel.force_update_all_bone_transforms()
+		var hip := skel.get_bone_global_pose(up).origin
+		var knee_p := skel.get_bone_global_pose(knee).origin
+		var ankle := skel.get_bone_global_pose(foot).origin
+		var len1 := hip.distance_to(knee_p)
+		var len2 := knee_p.distance_to(ankle)
+		if len1 < 0.01 or len2 < 0.01:
+			return
+		var to_t := goal - hip
+		if to_t.length_squared() < 1e-8:
+			return
+		var dist := clampf(to_t.length(), absf(len1 - len2) + 0.002, len1 + len2 - 0.004)
+		var dir := to_t.normalized()
+		var pole := knee_p - hip
+		var hips := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin
+		var outward := knee_p - hips
+		outward.y = 0.0
+		if outward.length_squared() > 1e-6:
+			pole += outward.normalized() * 0.08
+		var along := dir
+		pole = pole - along * pole.dot(along)
+		if pole.length_squared() < 1e-6:
+			pole = Vector3.FORWARD
+		pole = pole.normalized()
+		var axis := dir.cross(pole)
+		if axis.length_squared() < 1e-8:
+			return
+		axis = axis.normalized()
+		var cos_a := clampf((len1 * len1 + dist * dist - len2 * len2) / (2.0 * len1 * dist), -1.0, 1.0)
+		var sin_a := sqrt(maxf(0.0, 1.0 - cos_a * cos_a))
+		var side_v := axis.cross(dir).normalized()
+		var knee_goal := hip + dir * (len1 * cos_a) + side_v * (len1 * sin_a)
+		var other := hip + dir * (len1 * cos_a) - side_v * (len1 * sin_a)
+		if other.distance_squared_to(knee_p) < knee_goal.distance_squared_to(knee_p):
+			knee_goal = other
+		_aim_bone(up, knee, knee_goal)
+		skel.force_update_all_bone_transforms()
+		var knee_now := skel.get_bone_global_pose(knee).origin
+		_aim_bone(knee, foot, knee_now + (goal - knee_now).normalized() * len2)
+		skel.force_update_all_bone_transforms()
+
+	func _aim_bone(bone: int, child: int, target: Vector3) -> void:
+		var origin := skel.get_bone_global_pose(bone).origin
+		var child_p := skel.get_bone_global_pose(child).origin
+		var from := child_p - origin
+		var to := target - origin
+		if from.length_squared() < 1e-8 or to.length_squared() < 1e-8:
+			return
+		var q := Quaternion(from.normalized(), to.normalized())
+		_set_world_q(bone, q * skel.get_bone_global_pose(bone).basis.get_rotation_quaternion())
+
+	func _widen_stance(crouch: bool) -> void:
+		var extra := 20.0 if crouch else 11.0
+		_swing_leg_out("mixamorig_LeftUpLeg", "mixamorig_LeftFoot", extra)
+		_swing_leg_out("mixamorig_RightUpLeg", "mixamorig_RightFoot", extra)
+
+	func _swing_leg_out(up_name: String, foot_name: String, deg: float) -> void:
+		var up := _bone(up_name)
+		var foot := _bone(foot_name)
+		var hips := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin
+		if up < 0 or foot < 0:
+			return
+		var fp := skel.get_bone_global_pose(foot).origin
+		var outward := fp - hips
+		outward.y = 0.0
+		if outward.length_squared() < 1e-6:
+			return
+		var axis := Vector3.UP.cross(outward.normalized())
+		if axis.length_squared() < 1e-6:
+			return
+		axis = axis.normalized()
+		var probe := Quaternion(axis, deg_to_rad(deg)) * (fp - hips)
+		var before := Vector2(fp.x - hips.x, fp.z - hips.z).length()
+		var after := Vector2(probe.x, probe.z).length()
+		if after < before:
+			axis = -axis
+		_rotate_world_axis(up, axis, deg)
+
+	func _left_arm(frame: int) -> void:
+		var lsh := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin
+		var rsh := skel.get_bone_global_pose(_bone("mixamorig_RightArm")).origin
+		var hips := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin
+		var side := lsh - rsh
+		side.y = 0.0
+		if side.length_squared() < 1e-6:
+			side = Vector3.BACK
+		side = side.normalized()
+		# On this side-on stance the shoulder line runs along skeleton Z, so a
+		# +Z reach pushes the left hand straight out beside the body. Chest
+		# forward is across that line, signed to the head so the ready hand
+		# aims seaward instead of flaring into a wing.
+		var fwd := side.cross(Vector3.UP)
+		fwd.y = 0.0
+		if fwd.length_squared() < 1e-6:
+			fwd = Vector3.FORWARD
+		fwd = fwd.normalized()
+		var head_i := _bone("mixamorig_Head")
+		if head_i >= 0:
+			var face := skel.get_bone_global_pose(head_i).basis.x
+			face.y = 0.0
+			if face.length_squared() > 1e-6 and fwd.dot(face) < 0.0:
+				fwd = -fwd
+		# Ready and windup keep the left arm bent and reaching seaward at
+		# chest height. The tuck starts only as the whip opens.
+		var aim := lsh + fwd * 0.18 + Vector3(0.0, -0.09, 0.0) - side * 0.04
+		var tuck := lsh - side * 0.01 + fwd * 0.01 + Vector3(0.0, -0.20, 0.0)
+		tuck.y = maxf(tuck.y, hips.y + 0.04)
+		var pull := smoothstep(float(FRAME_WHIP - 6), float(FRAME_PEAK), float(frame))
+		var target := aim.lerp(tuck, pull)
+		var pole := lsh + Vector3(0.0, -0.22, 0.0) + fwd * 0.06 - side * 0.03
+		_reach_left(target, pole)
+
+	func _reach_left(target: Vector3, pole: Vector3) -> void:
+		var upper := _bone("mixamorig_LeftArm")
+		var lower := _bone("mixamorig_LeftForeArm")
+		var hand := _bone("mixamorig_LeftHand")
+		if upper < 0 or lower < 0 or hand < 0:
+			return
+		skel.force_update_all_bone_transforms()
+		var a := skel.get_bone_global_pose(upper).origin
+		var b := skel.get_bone_global_pose(lower).origin
+		var c := skel.get_bone_global_pose(hand).origin
+		var lab := a.distance_to(b)
+		var lcb := b.distance_to(c)
+		if lab < 0.01 or lcb < 0.01:
+			return
+		var to_target := target - a
+		var dist := clampf(to_target.length(), 0.04, lab + lcb - 0.012)
+		var dir := to_target.normalized()
+		var pole_dir := pole - a
+		pole_dir -= dir * pole_dir.dot(dir)
+		if pole_dir.length_squared() < 1e-6:
+			pole_dir = dir.cross(Vector3.UP)
+		pole_dir = pole_dir.normalized()
+		var cos_a := clampf((lab * lab + dist * dist - lcb * lcb) / (2.0 * lab * dist), -1.0, 1.0)
+		var sin_a := sqrt(maxf(0.0, 1.0 - cos_a * cos_a))
+		var elbow := a + dir * (cos_a * lab) + pole_dir * (sin_a * lab)
+		_swing_bone(upper, b - a, elbow - a)
+		skel.force_update_all_bone_transforms()
+		b = skel.get_bone_global_pose(lower).origin
+		c = skel.get_bone_global_pose(hand).origin
+		_swing_bone(lower, c - b, target - b)
+		skel.force_update_all_bone_transforms()
+
+	func _swing_bone(bone: int, from: Vector3, to: Vector3) -> void:
+		if bone < 0 or from.length_squared() < 1e-8 or to.length_squared() < 1e-8:
+			return
+		var swing := _swing(from, to)
+		var world_q := skel.get_bone_global_pose(bone).basis.get_rotation_quaternion()
+		_set_world_q(bone, swing * world_q)
 
 	func _fingers(frame: int) -> void:
 		var curl := 0.72
@@ -788,8 +1149,10 @@ class _Baker:
 	func _frame_to_time(frame: int) -> float:
 		if frame <= FRAME_READY:
 			return 0.0
+		if frame <= FRAME_WHIP:
+			return 0.48 * float(frame - FRAME_READY) / float(FRAME_WHIP - FRAME_READY)
 		if frame <= FRAME_PEAK:
-			return RELEASE * float(frame - FRAME_READY) / float(FRAME_PEAK - FRAME_READY)
+			return 0.48 + (RELEASE - 0.48) * float(frame - FRAME_WHIP) / float(FRAME_PEAK - FRAME_WHIP)
 		if frame <= FRAME_FOLLOW:
 			return RELEASE + (1.05 - RELEASE) * float(frame - FRAME_PEAK) / float(FRAME_FOLLOW - FRAME_PEAK)
 		return 1.05
