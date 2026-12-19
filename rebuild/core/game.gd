@@ -1446,8 +1446,8 @@ func _pose_shot() -> void:
 	rig.cam.fov = 48.0
 	var cam: Camera3D = rig.cam
 	var tee := Vector3(0.0, Constants.DECK_Y, ends.y + 1.3)
-	if name == "v63cap":
-		await _v63_capture(tee)
+	if name == "v63cap" or name == "v64cap":
+		await _v63_capture(tee, "v64" if name == "v64cap" else "v63")
 		print("V63_CAP done")
 		get_tree().quit()
 		return
@@ -1728,8 +1728,8 @@ func _pose_shot() -> void:
 	print("SHOT_READY ", name)
 
 
-func _v63_capture(tee: Vector3) -> void:
-	var out := "/agent/repos/stone-skipping-godot/screenshots/v63"
+func _v63_capture(tee: Vector3, ver: String = "v63") -> void:
+	var out := "/agent/repos/stone-skipping-godot/screenshots/" + ver
 	DirAccess.make_dir_recursive_absolute(out)
 	_put(tee, 0.0)
 	player.locked = true
@@ -1776,6 +1776,8 @@ func _v63_capture(tee: Vector3) -> void:
 			if OS.get_environment("V63_FAST") == "1" and stance == "crouch" and tag == "follow":
 				return
 	print("V63_POSES saved")
+	if ver == "v64":
+		await _v64_night(out, tee)
 	await _v63_gameplay(out, tee)
 
 
@@ -1809,17 +1811,59 @@ func _v63_apply_throw_cam() -> void:
 	rig.look_at(look, Vector3.UP)
 	var vp := get_viewport().get_visible_rect().size
 	var screen := rig.cam.unproject_position(chest)
-	print("FRAME chest=%.2f %.2f %.2f cam=%.2f %.2f %.2f look=%.2f %.2f %.2f screen=%.2f %.2f" % [
+	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	var rel := pos - chest
+	var side_m := rel.dot(right)
+	var back_m := rel.dot(-fwd)
+	var az := rad_to_deg(atan2(side_m, maxf(back_m, 0.01)))
+	var flat := Vector3(look.x - pos.x, 0.0, look.z - pos.z)
+	var pitch := rad_to_deg(atan2(pos.y - look.y, maxf(flat.length(), 0.01)))
+	print("FRAME chest=%.2f %.2f %.2f cam=%.2f %.2f %.2f look=%.2f %.2f %.2f screen=%.2f %.2f side=%.2f az=%.1f pitch=%.1f dist=%.2f" % [
 		chest.x, chest.y, chest.z, pos.x, pos.y, pos.z, look.x, look.y, look.z,
-		screen.x / maxf(vp.x, 1.0), screen.y / maxf(vp.y, 1.0),
+		screen.x / maxf(vp.x, 1.0), screen.y / maxf(vp.y, 1.0), side_m, az, pitch, pos.distance_to(chest),
 	])
+
+
+func _v64_night(out: String, tee: Vector3) -> void:
+	# Seaward from the tee: the lantern pool on the planks, then the moonlit sea.
+	night = true
+	_apply_night()
+	_put(tee + Vector3(0.05, 0.0, 0.15), 0.0)
+	player.locked = true
+	if player.boy != null:
+		player.boy.arm.playing = false
+		player.boy.arm.armed = false
+		player.boy.arm.hold = false
+		player.boy.holding = false
+		player.boy.clear_hold()
+	if hud != null:
+		hud.dismiss_hints()
+		hud.night_btn.text = "白天"
+	var ends := IslandData.dock_ends()
+	# On the walkway, just inland of the post, looking seaward along the
+	# lit boards. Portrait is narrow, so the post sits near the view axis.
+	var eye := Vector3(0.72, Constants.DECK_Y + 1.28, ends.y + 7.4)
+	var look := Vector3(1.05, Constants.DECK_Y + 0.18, ends.y - 8.0)
+	rig.set_process(false)
+	rig.cam.fov = 62.0
+	rig.cam.position = Vector3.ZERO
+	rig.cam.rotation = Vector3.ZERO
+	rig.global_position = eye
+	rig.look_at(look, Vector3.UP)
+	await _v63_frames(10)
+	await _v63_save(out, "night_pier.png")
+	night = false
+	_apply_night()
+	rig.cam.fov = 56.0
 
 
 func _v63_zoom(side: bool) -> void:
 	rig.set_process(false)
 	var yaw := player.face_yaw
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var right := Vector3(fwd.z, 0.0, -fwd.x)
+	# True right. The old (fwd.z, 0, -fwd.x) looked at his left side.
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
 	var chest := player.global_position + Vector3(0.0, 0.78, 0.0)
 	var pos: Vector3
 	var look: Vector3
@@ -1827,9 +1871,9 @@ func _v63_zoom(side: bool) -> void:
 		pos = chest - fwd * 0.55 + right * 2.15 + Vector3(0.0, 0.28, 0.0)
 		look = chest + fwd * 0.05 + Vector3(0.0, -0.12, 0.0)
 	else:
-		var ang := deg_to_rad(34.0)
+		var ang := deg_to_rad(32.0)
 		pos = chest + (-fwd * cos(ang) + right * sin(ang)) * 1.85 + Vector3(0.0, 0.42, 0.0)
-		look = chest + fwd * 0.35 + right * 0.12 + Vector3(0.0, -0.08, 0.0)
+		look = chest + fwd * 0.35 - right * 0.08 + Vector3(0.0, -0.08, 0.0)
 	rig.global_position = pos
 	rig.look_at(look, Vector3.UP)
 	if rig.cam != null:

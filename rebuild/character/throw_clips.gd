@@ -157,8 +157,8 @@ class _Baker:
 		var neck := _b("mixamorig_Neck")
 		var head := _b("mixamorig_Head")
 		# Negative yaw takes the throwing shoulder back. Positive opens it toward the water.
-		var hip_yaw := _curve(s, [[0.00, -0.15], [0.34, -0.70], [0.48, 0.05], [0.58, 0.18], [1.05, 0.06], [1.40, -0.15]])
-		var sp_yaw := _curve(s, [[0.00, -0.06], [0.40, -0.38], [0.48, -0.22], [0.56, -0.04], [0.58, 0.04], [1.05, 0.02], [1.40, -0.06]])
+		var hip_yaw := _curve(s, [[0.00, -0.15], [0.34, -0.08], [0.48, 0.05], [0.58, 0.18], [1.05, 0.06], [1.40, -0.15]])
+		var sp_yaw := _curve(s, [[0.00, -0.06], [0.40, -0.14], [0.48, -0.10], [0.56, -0.04], [0.58, 0.04], [1.05, 0.02], [1.40, -0.06]])
 		var sp1_yaw := _curve(s, [[0.00, -0.04], [0.42, -0.24], [0.50, -0.12], [0.58, 0.02], [1.05, 0.01], [1.40, -0.04]])
 		var ch_yaw := _curve(s, [[0.00, -0.02], [0.44, -0.12], [0.52, -0.06], [0.62, 0.00], [1.05, 0.00], [1.40, -0.02]])
 		var load := smoothstep(0.0, 0.36, s)
@@ -177,11 +177,13 @@ class _Baker:
 		_local(spine1, pitch * 0.22, sp1_yaw, roll * 0.25)
 		_local(spine2, pitch * 0.28, ch_yaw, roll * 0.20)
 		var coil := smoothstep(0.0, 0.36, s) * (1.0 - smoothstep(0.42, 0.64, s))
+		# The release reaches forward. The clavicle has to go with it or the vest
+		# tears at the armpit once the elbow opens.
+		var reach_k := smoothstep(0.44, 0.58, s) * (1.0 - smoothstep(0.92, 1.28, s))
 		var rclav := _b("mixamorig_RightShoulder")
 		var lclav := _b("mixamorig_LeftShoulder")
-		# Clavicles travel with the arms so the vest at the armpit is not left behind.
-		_local(rclav, deg_to_rad(-14.0) * coil, deg_to_rad(-8.0) * coil, deg_to_rad(-18.0) * coil)
-		_local(lclav, deg_to_rad(8.0) * coil, deg_to_rad(6.0) * coil, deg_to_rad(12.0) * coil)
+		_local(rclav, deg_to_rad(-14.0) * coil + deg_to_rad(9.0) * reach_k, deg_to_rad(-8.0) * coil + deg_to_rad(14.0) * reach_k, deg_to_rad(-18.0) * coil + deg_to_rad(8.0) * reach_k)
+		_local(lclav, deg_to_rad(8.0) * coil + deg_to_rad(-4.0) * reach_k, deg_to_rad(6.0) * coil, deg_to_rad(12.0) * coil + deg_to_rad(-6.0) * reach_k)
 		_dirty()
 		_arms(s, crouch)
 		_legs(s, crouch)
@@ -201,24 +203,26 @@ class _Baker:
 		_dirty()
 		var shoulder: Vector3 = _glob(r_up).origin
 		var lsh: Vector3 = _glob(l_up).origin
+		# Windup stays coiled (~105°). The whip opens through ~75°. Release is a
+		# low front-right sidearm, elbow about 30°, clear of the hip and vest.
 		var theta := deg_to_rad(_curve(s, [
-			[0.00, -62.0], [0.36, -150.0], [0.46, -74.0], [0.52, -34.0],
-			[0.58, -28.0], [0.78, -8.0], [1.05, -4.0], [1.40, -62.0],
+			[0.00, -62.0], [0.36, -128.0], [0.46, -78.0], [0.48, -58.0],
+			[0.52, -44.0], [0.58, -34.0], [0.78, -16.0], [1.05, -8.0], [1.40, -62.0],
 		]))
 		var frac := _curve(s, [
-			[0.00, 0.64], [0.36, 0.60], [0.46, 0.64], [0.52, 0.76],
-			[0.58, 0.91], [0.78, 0.80], [1.05, 0.72], [1.40, 0.64],
+			[0.00, 0.64], [0.36, 0.608], [0.46, 0.72], [0.48, 0.793],
+			[0.52, 0.90], [0.58, 0.966], [0.78, 0.78], [1.05, 0.70], [1.40, 0.64],
 		])
 		var below := _curve(s, [
-			[0.00, 0.14], [0.36, 0.16], [0.52, 0.15], [0.58, 0.07],
-			[0.78, 0.06], [1.05, 0.04], [1.40, 0.14],
+			[0.00, 0.14], [0.36, 0.17], [0.48, 0.10], [0.52, 0.07],
+			[0.58, 0.05], [0.78, 0.06], [1.05, 0.05], [1.40, 0.14],
 		])
 		if not crouch:
 			below = below * 0.82 + 0.02
 		below /= Constants.MODEL_SCALE
 		var l1 := shoulder.distance_to(_glob(r_mid).origin)
 		var l2 := _glob(r_mid).origin.distance_to(_glob(r_end).origin)
-		var reach := clampf(frac, 0.54, 0.93) * (l1 + l2)
+		var reach := clampf(frac, 0.54, 0.985) * (l1 + l2)
 		var hand := _on_arc(shoulder, theta, reach, shoulder.y - below)
 		var chest: Vector3 = _glob(_b("mixamorig_Spine2")).origin
 		if s >= 0.22 and s <= 0.48:
@@ -227,12 +231,16 @@ class _Baker:
 			var k := smoothstep(0.22, 0.34, s) * (1.0 - smoothstep(0.42, 0.50, s))
 			var rel := hand - shoulder
 			var horiz := Vector3(rel.x, 0.0, rel.z)
-			var out := shoulder - chest
-			out.y = 0.0
-			if out.length() < 0.01:
-				out = _RIGHT
-			var aim := (out.normalized() * 0.7 - _FWD * 0.75).normalized()
-			var want := aim * maxf(horiz.length(), 0.02)
+			# Same coil length as the 105° windup, swung out to his right so
+			# the right-rear camera sees the hand past the hip.
+			# Bone lengths are short, so a deep drop leaves no horizontal reach
+			# and the hand hides under the armpit. Hold ~105° and spend the
+			# reach out to his right, a little behind the hip.
+			var drop_mag := minf(absf(rel.y), 0.055)
+			var reach_d := 0.148
+			var horiz_len := sqrt(maxf(reach_d * reach_d - drop_mag * drop_mag, 0.004))
+			var want := _RIGHT * horiz_len * 0.98 - _FWD * horiz_len * 0.10
+			hand.y = shoulder.y - drop_mag
 			var mixed := horiz.lerp(want, k)
 			if mixed.length() > 0.001:
 				hand = Vector3(shoulder.x + mixed.x, hand.y, shoulder.z + mixed.z)
@@ -240,9 +248,9 @@ class _Baker:
 		if s >= 0.52 and s <= 1.20:
 			hand = _push(hand, chest, 0.12, 0.16)
 			hand = _cap(shoulder, hand, reach_cap)
-		var lead := _curve(s, [[0.00, 0.40], [0.36, 0.62], [0.48, 0.90], [0.58, 0.18], [0.82, 0.12], [1.40, 0.40]])
-		var pole_down := _curve(s, [[0.00, 0.55], [0.36, 0.15], [0.50, 0.35], [0.58, 0.18], [0.82, -0.06], [1.40, 0.55]])
-		var outward := _curve(s, [[0.00, 0.55], [0.36, 1.25], [0.52, 0.70], [0.58, 0.35], [0.82, 0.85], [1.05, 0.70], [1.40, 0.55]])
+		var lead := _curve(s, [[0.00, 0.40], [0.36, 0.55], [0.48, 0.95], [0.58, 0.20], [0.82, 0.14], [1.40, 0.40]])
+		var pole_down := _curve(s, [[0.00, 0.55], [0.36, 0.18], [0.48, 0.40], [0.58, 0.10], [0.82, 0.04], [1.40, 0.55]])
+		var outward := _curve(s, [[0.00, 0.55], [0.36, 1.65], [0.48, 0.95], [0.58, 0.55], [0.82, 0.70], [1.05, 0.55], [1.40, 0.55]])
 		var pole := _dir(theta + lead) + _RIGHT * outward - Vector3.UP * pole_down
 		_solve(r_up, r_mid, r_end, hand, pole)
 		if s >= 0.52 and s <= 1.20:
@@ -276,7 +284,7 @@ class _Baker:
 		_solve(l_up, l_mid, l_end, aim, lpole)
 
 	func _legs(s: float, _crouch: bool) -> void:
-		var heel := smoothstep(0.56, 0.74, s) * (1.0 - smoothstep(1.05, 1.35, s))
+		var heel := smoothstep(0.54, 0.70, s) * (1.0 - smoothstep(1.08, 1.32, s))
 		var l_up := _b("mixamorig_LeftUpLeg")
 		var l_kn := _b("mixamorig_LeftLeg")
 		var l_ft := _b("mixamorig_LeftFoot")
@@ -284,7 +292,7 @@ class _Baker:
 		var r_kn := _b("mixamorig_RightLeg")
 		var r_ft := _b("mixamorig_RightFoot")
 		var l_goal := _l_ankle + Vector3(0.012, 0.0, 0.045)
-		var r_goal := _r_ankle + Vector3(-0.008, heel * 0.034, -0.03)
+		var r_goal := _r_ankle + Vector3(-0.008, heel * 0.075, -0.03)
 		_solve(l_up, l_kn, l_ft, l_goal, _FWD + Vector3(0.15, 0.35, 0.0))
 		_solve(r_up, r_kn, r_ft, r_goal, _FWD + Vector3(-0.15, 0.35, 0.0))
 		_flat_foot(l_ft, _l_foot_basis)
@@ -293,8 +301,8 @@ class _Baker:
 			var toe := _b("mixamorig_RightToeBase")
 			var best := 0.0
 			var err := 1.0
-			for step in 7:
-				var ang := deg_to_rad(float(step) * 6.0) * heel
+			for step in 10:
+				var ang := deg_to_rad(float(step) * 7.0) * heel
 				_flat_foot(r_ft, _r_foot_basis)
 				q[r_ft] = q[r_ft] * Quaternion(Vector3.RIGHT, _foot_sign * ang)
 				_dirty()
@@ -541,10 +549,10 @@ class _Baker:
 		var side := rel.dot(_RIGHT)
 		var clear := Vector2(ahead, side).length() * sc
 		var sh_ahead := (hand - shoulder).dot(_FWD) * sc
-		print("BAKE %s %s bend=%.0f hand_deck=%.2f sh_deck=%.2f lhand_z=%.2f ahead=%.2f sh_ahead=%.2f clear=%.2f toe_dy=%.2f" % [
+		print("BAKE %s %s bend=%.0f hand_deck=%.2f sh_deck=%.2f lhand_z=%.2f ahead=%.2f sh_ahead=%.2f side=%.2f clear=%.2f toe_dy=%.2f" % [
 			"crouch" if crouch else "stand", tag, bend,
 			0.025 + hand.y * sc, 0.025 + shoulder.y * sc, (lhand - lsh).dot(_FWD),
-			ahead * sc, sh_ahead, clear, (rtoe.y - rfoot.y) * sc,
+			ahead * sc, sh_ahead, side * sc, clear, (rtoe.y - rfoot.y) * sc,
 		])
 
 	func _tracks(anim: Animation) -> void:

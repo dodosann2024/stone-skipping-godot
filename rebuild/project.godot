@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="海岛打水漂"
-config/version="63"
+config/version="64"
 run/main_scene="res://core/game.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"

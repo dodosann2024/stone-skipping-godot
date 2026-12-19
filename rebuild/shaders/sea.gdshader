@@ -300,8 +300,12 @@ void fragment() {
 	vec3 foam_col = mix(vec3(0.97, 0.99, 1.0), vec3(0.28, 0.34, 0.44), night_k);
 	col = mix(col, foam_col, foam * mix(0.92, 0.4, night_k));
 	// Moon sheen on the night water. Broad and cool, not a white sheet.
-	float moon = pow(max(dot(nw, normalize(vec3(-0.22, 0.94, 0.26))), 0.0), 14.0);
-	col += vec3(0.42, 0.56, 0.78) * moon * 0.055 * night_k * (1.0 - foam * 0.65);
+	// A quiet path runs seaward from the pier so the tee looks out onto it.
+	vec3 moon_dir = normalize(vec3(-0.22, 0.94, 0.26));
+	float moon = pow(max(dot(nw, moon_dir), 0.0), 8.0);
+	col += vec3(0.52, 0.66, 0.88) * moon * 0.11 * night_k * (1.0 - foam * 0.65);
+	float lane = exp(-p.x * p.x * 0.09) * smoothstep(-10.0, -30.0, p.y);
+	col += vec3(0.64, 0.76, 0.94) * lane * (0.40 + 0.60 * moon) * 0.06 * night_k * (1.0 - foam * 0.5);
 
 	// The sun sits behind the throw eye, so a sharp specular ran down the
 	// skip lane as a white bar. Specular is off. This shimmer is broad, and
@@ -349,4 +353,9 @@ void fragment() {
 	// into a white column down the 8° throw lane.
 	ROUGHNESS = mix(0.86, 0.94, foam);
 	SPECULAR = 0.0;
+	// Night sun is dim, so a path stored only in the albedo is multiplied
+	// down to black. Emission keeps a cool streak on the water past the tee.
+	float sheen = moon * (1.0 - foam * 0.65);
+	float path = lane * (0.50 + 0.50 * moon) * (1.0 - foam * 0.45);
+	EMISSION = (vec3(0.34, 0.46, 0.66) * sheen * 0.48 + vec3(0.40, 0.54, 0.76) * path * 0.42) * night_k;
 }
