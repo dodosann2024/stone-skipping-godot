@@ -1508,7 +1508,7 @@ func _pose_shot() -> void:
 	rig.cam.fov = 48.0
 	var cam: Camera3D = rig.cam
 	var tee := Vector3(0.0, Constants.DECK_Y, ends.y + 1.3)
-	if name == "v63cap" or name == "v64cap" or name == "v65cap" or name == "v66cap" or name == "v67cap":
+	if name == "v63cap" or name == "v64cap" or name == "v65cap" or name == "v66cap" or name == "v67cap" or name == "v68cap":
 		var ver := "v63"
 		if name == "v64cap":
 			ver = "v64"
@@ -1518,6 +1518,8 @@ func _pose_shot() -> void:
 			ver = "v66"
 		elif name == "v67cap":
 			ver = "v67"
+		elif name == "v68cap":
+			ver = "v68"
 		await _v63_capture(tee, ver)
 		print("V63_CAP done")
 		get_tree().quit()
@@ -1826,6 +1828,11 @@ func _v63_capture(tee: Vector3, ver: String = "v63") -> void:
 	await _v63_size(390, 844)
 	if hud != null:
 		hud.dismiss_hints()
+	if ver == "v68" and OS.get_environment("V68_AUDIT_ONLY") == "1":
+		await _v68_audits(out)
+		print("V63_CAP done")
+		get_tree().quit()
+		return
 	var phases := {"ready": 0.0, "windup": 0.36, "whip": 0.48, "release": 0.58, "follow": 0.82}
 	var order: Array[String] = ["ready", "windup", "whip", "release", "follow"]
 	for stance in ["crouch", "stand"]:
@@ -1847,7 +1854,9 @@ func _v63_capture(tee: Vector3, ver: String = "v63") -> void:
 			if OS.get_environment("V63_FAST") == "1" and stance == "crouch" and tag == "follow":
 				return
 	print("V63_POSES saved")
-	if ver == "v64" or ver == "v65" or ver == "v66" or ver == "v67":
+	if ver == "v68":
+		await _v68_audits(out)
+	if ver == "v64" or ver == "v65" or ver == "v66" or ver == "v67" or ver == "v68":
 		await _v64_night(out, tee)
 	await _v63_gameplay(out, tee)
 
@@ -1929,6 +1938,55 @@ func _v64_night(out: String, tee: Vector3) -> void:
 	rig.cam.fov = 56.0
 
 
+func _v68_audits(out: String) -> void:
+	# Front looks from the sea. Side is the throwing-arm side. Back looks seaward.
+	var phases := {"ready": 0.0, "windup": 0.36, "whip": 0.48, "release": 0.58, "follow": 0.82}
+	var order: Array[String] = ["ready", "windup", "whip", "release", "follow"]
+	var hud_was := false
+	if hud != null:
+		hud_was = hud.visible
+		hud.visible = false
+	await _v63_size(640, 640)
+	for tag in order:
+		await _v63_pose(false, float(phases[tag]), tag)
+		var chest := player.global_position + Vector3(0.0, 0.72, 0.0)
+		var skel: Skeleton3D = player.boy.skel
+		skel.force_update_all_bone_transforms()
+		var lsh: Vector3 = skel.global_transform * skel.get_bone_global_pose(skel.find_bone("mixamorig_LeftArm")).origin
+		var rsh: Vector3 = skel.global_transform * skel.get_bone_global_pose(skel.find_bone("mixamorig_RightArm")).origin
+		var rhand: Vector3 = skel.global_transform * skel.get_bone_global_pose(skel.find_bone("mixamorig_RightHand")).origin
+		print("AUDIT %s lsh=%.2f %.2f %.2f rsh=%.2f %.2f %.2f rhand=%.2f %.2f %.2f chest=%.2f %.2f %.2f" % [
+			tag, lsh.x, lsh.y, lsh.z, rsh.x, rsh.y, rsh.z, rhand.x, rhand.y, rhand.z, chest.x, chest.y, chest.z,
+		])
+		rig.set_process(false)
+		rig.cam.fov = 36.0
+		rig.cam.position = Vector3.ZERO
+		rig.cam.rotation = Vector3.ZERO
+		# Front from the sea. Side on the throwing-arm side. Back opposite the face.
+		var left_dir := lsh - rsh
+		left_dir.y = 0.0
+		if left_dir.length_squared() < 1e-6:
+			left_dir = Vector3(0.0, 0.0, -1.0)
+		left_dir = left_dir.normalized()
+		var face := Vector3(-left_dir.z, 0.0, left_dir.x)
+		rig.global_position = chest + Vector3(0.0, 0.18, -2.35)
+		rig.look_at(chest, Vector3.UP)
+		await _v63_frames(2)
+		await _v63_save(out, "audit_front_%s.png" % tag)
+		rig.global_position = chest - left_dir * 2.30 + Vector3(0.0, 0.22, 0.0)
+		rig.look_at(chest + Vector3(0.0, -0.04, 0.0), Vector3.UP)
+		await _v63_frames(2)
+		await _v63_save(out, "audit_side_%s.png" % tag)
+		rig.global_position = chest - face * 2.25 + Vector3(0.0, 0.28, 0.0)
+		rig.look_at(chest, Vector3.UP)
+		await _v63_frames(2)
+		await _v63_save(out, "audit_back_%s.png" % tag)
+	if hud != null:
+		hud.visible = hud_was
+	await _v63_size(390, 844)
+	print("V68_AUDITS saved")
+
+
 func _v63_zoom(side: bool) -> void:
 	rig.set_process(false)
 	var yaw := player.face_yaw
@@ -1991,7 +2049,7 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 	await _v63_save(out, "14d_stick_land.png")
 	# Live crouch throw. Follow-through, a skip, then the result pill.
 	# A fresh record, so the still shows the three-line pill.
-	if out.ends_with("/v65") or out.ends_with("/v66") or out.ends_with("/v67"):
+	if out.ends_with("/v65") or out.ends_with("/v66") or out.ends_with("/v67") or out.ends_with("/v68"):
 		_best_skips = 0
 		_best_dist = 0.0
 		if hud != null and hud.record != null:
@@ -2019,7 +2077,7 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 			chain_at = 4
 		elif out.ends_with("/v66"):
 			chain_at = 5
-		elif out.ends_with("/v67"):
+		elif out.ends_with("/v67") or out.ends_with("/v68"):
 			chain_at = 4
 		if not saw_chain and flying and _stone.skips >= chain_at:
 			var scr := rig.cam.unproject_position(_stone.global_position)
@@ -2032,9 +2090,9 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 			# v66 waits until the stone is inside the portrait. A later skip
 			# is still a fair chain still if the pan needed another beat.
 			var framed := xf > 0.36 and xf < 0.80 and yf > 0.16 and yf < 0.64
-			if out.ends_with("/v67"):
+			if out.ends_with("/v67") or out.ends_with("/v68"):
 				framed = xf > 0.40 and xf < 0.92 and yf > 0.18 and yf < 0.70 and bx >= 0.09 and bx < 0.20
-			if out.ends_with("/v67") and not framed:
+			if (out.ends_with("/v67") or out.ends_with("/v68")) and not framed:
 				pass
 			elif out.ends_with("/v66") and not framed and _stone.skips < 7:
 				pass
@@ -2042,10 +2100,10 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 				saw_chain = true
 				await _v63_save(out, "16_chain.png")
 		if _banner_result:
-			if out.ends_with("/v67") and not saw_chain:
+			if (out.ends_with("/v67") or out.ends_with("/v68")) and not saw_chain:
 				saw_chain = true
 				await _v63_save(out, "16_chain.png")
-			if out.ends_with("/v66") or out.ends_with("/v67"):
+			if out.ends_with("/v66") or out.ends_with("/v67") or out.ends_with("/v68"):
 				for _w in 120:
 					await get_tree().process_frame
 					if rig.pan_home():

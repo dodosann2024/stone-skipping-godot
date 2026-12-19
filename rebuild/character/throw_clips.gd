@@ -1,39 +1,100 @@
 extends RefCounted
-## Full-body sidearm clips for the mixamorig boy.
-## Sampled at 60 Hz from the idle pose's local axes and baked into Animation
-## resources. The throw plays from AnimationPlayer. Nothing here runs per frame.
-
+## Retarget CMU 124_13 onto the mixamorig boy.
+## World-space rest-pose quaternion retarget. No hand-guessed throw Eulers.
+## The baked clips play from AnimationPlayer. Nothing here solves the arm.
 
 const DUR := 1.40
 const RELEASE := 0.58
 const FPS := 60.0
+const READY_LEN := 2.40
+const BVH_PATH := "res://assets/mocap/124_13.bvh"
+const BAKED_PATH := "res://character/throw_mocap.res"
 
-const _FWD := Vector3(0, 0, 1)
-const _RIGHT := Vector3(-1, 0, 0)
+## Source frames on the 120 fps clip. Peak right-wrist speed is frame 275.
+## Frame 256 is the low coil: right hand back beside the hip, feet open.
+## Frame 232 still has the hand up by the head, which reads as a pitcher's set.
+const FRAME_READY := 256
+const FRAME_PEAK := 275
+const FRAME_FOLLOW := 330
+const FRAME_IDLE_A := 250
+const FRAME_IDLE_B := 260
+
+const MAP := {
+	"Hips": "mixamorig_Hips",
+	"LowerBack": "mixamorig_Spine",
+	"Spine": "mixamorig_Spine1",
+	"Spine1": "mixamorig_Spine2",
+	"Neck": "mixamorig_Neck",
+	"Head": "mixamorig_Head",
+	"LeftShoulder": "mixamorig_LeftShoulder",
+	"LeftArm": "mixamorig_LeftArm",
+	"LeftForeArm": "mixamorig_LeftForeArm",
+	"LeftHand": "mixamorig_LeftHand",
+	"RightShoulder": "mixamorig_RightShoulder",
+	"RightArm": "mixamorig_RightArm",
+	"RightForeArm": "mixamorig_RightForeArm",
+	"RightHand": "mixamorig_RightHand",
+	"LeftUpLeg": "mixamorig_LeftUpLeg",
+	"LeftLeg": "mixamorig_LeftLeg",
+	"LeftFoot": "mixamorig_LeftFoot",
+	"LeftToeBase": "mixamorig_LeftToeBase",
+	"RightUpLeg": "mixamorig_RightUpLeg",
+	"RightLeg": "mixamorig_RightLeg",
+	"RightFoot": "mixamorig_RightFoot",
+	"RightToeBase": "mixamorig_RightToeBase",
+}
 
 
 static func build(player: AnimationPlayer, skel: Skeleton3D) -> void:
 	if player == null or skel == null:
 		return
-	var idle_name := _find(player, "idle")
-	if idle_name == "":
-		push_warning("throw clips missing idle")
-		return
-	var idle := player.get_animation(idle_name)
-	var baker := _Baker.new()
-	baker.setup(skel, idle)
 	var libs := player.get_animation_library_list()
 	if libs.is_empty():
 		return
 	var lib := player.get_animation_library(libs[0])
+	var baked := _load_baked()
+	if baked == null:
+		baked = bake_library(player, skel)
+	if baked == null:
+		push_warning("throw mocap bake failed")
+		return
+	for clip_name in ["throw_stand", "throw_stand_ready", "throw_crouch", "throw_crouch_ready"]:
+		if not baked.has_animation(clip_name):
+			continue
+		_put(lib, clip_name, baked.get_animation(clip_name))
+	print("THROW_CLIPS throw_crouch throw_crouch_ready throw_stand throw_stand_ready release=%.2f mocap=124_13 peak=%d" % [RELEASE, FRAME_PEAK])
+
+
+static func bake_library(player: AnimationPlayer, skel: Skeleton3D) -> AnimationLibrary:
+	var idle_name := _find(player, "idle")
+	if idle_name == "":
+		push_warning("throw clips missing idle")
+		return null
+	var idle := player.get_animation(idle_name)
+	var bvh := _Bvh.new()
+	if not bvh.load_file(BVH_PATH):
+		push_warning("throw mocap missing " + BVH_PATH)
+		return null
+	var baker := _Baker.new()
+	baker.setup(skel, idle, bvh)
+	var lib := AnimationLibrary.new()
 	for crouch in [false, true]:
 		var throw_name := "throw_crouch" if crouch else "throw_stand"
 		var ready_name := throw_name + "_ready"
-		var thrown: Array = baker.bake_throw(crouch)
-		var ready: Animation = baker.bake_ready(thrown[1])
-		_put(lib, throw_name, thrown[0])
-		_put(lib, ready_name, ready)
-	print("THROW_CLIPS throw_crouch throw_crouch_ready throw_stand throw_stand_ready release=%.2f" % RELEASE)
+		var thrown: Animation = baker.bake_throw(crouch)
+		var ready: Animation = baker.bake_ready(crouch)
+		lib.add_animation(throw_name, thrown)
+		lib.add_animation(ready_name, ready)
+	return lib
+
+
+static func _load_baked() -> AnimationLibrary:
+	if not ResourceLoader.exists(BAKED_PATH):
+		return null
+	var res := load(BAKED_PATH)
+	if res is AnimationLibrary:
+		return res
+	return null
 
 
 static func _find(player: AnimationPlayer, suffix: String) -> String:
@@ -50,521 +111,634 @@ static func _put(lib: AnimationLibrary, clip_name: String, anim: Animation) -> v
 	lib.add_animation(clip_name, anim)
 
 
+class _Bvh:
+	var names: PackedStringArray = []
+	var parent: PackedInt32Array = []
+	var offset: Array[Vector3] = []
+	var channels: Array = []
+	var frames: Array = []
+	var dt := 1.0 / 120.0
+	var index := {}
+
+	func load_file(path: String) -> bool:
+		if not FileAccess.file_exists(path):
+			return false
+		var text := FileAccess.get_file_as_string(path)
+		if text == "":
+			return false
+		var lines := text.split("\n")
+		var stack: Array[int] = []
+		var i := 0
+		while i < lines.size():
+			var line := lines[i].strip_edges()
+			if line.begins_with("ROOT") or line.begins_with("JOINT"):
+				var nm := line.split(" ", false)[1]
+				var p := stack[-1] if stack.size() > 0 else -1
+				index[nm] = names.size()
+				names.append(nm)
+				parent.append(p)
+				offset.append(Vector3.ZERO)
+				channels.append([])
+				stack.append(names.size() - 1)
+			elif line.begins_with("End Site"):
+				var p2 := stack[-1]
+				var nm2 := names[p2] + "_end"
+				index[nm2] = names.size()
+				names.append(nm2)
+				parent.append(p2)
+				offset.append(Vector3.ZERO)
+				channels.append([])
+				stack.append(names.size() - 1)
+			elif line.begins_with("OFFSET"):
+				var bits := line.split(" ", false)
+				offset[stack[-1]] = Vector3(float(bits[1]), float(bits[2]), float(bits[3]))
+			elif line.begins_with("CHANNELS"):
+				var bits2 := line.split(" ", false)
+				var n := int(bits2[1])
+				var ch: Array[String] = []
+				for k in n:
+					ch.append(bits2[2 + k])
+				channels[stack[-1]] = ch
+			elif line == "}":
+				if stack.size() > 0:
+					stack.pop_back()
+			elif line.begins_with("MOTION"):
+				i += 1
+				break
+			i += 1
+		if i + 1 >= lines.size():
+			return false
+		var frame_count := int(lines[i].split(" ", false)[1])
+		dt = float(lines[i + 1].split(" ", false)[-1])
+		i += 2
+		frames.clear()
+		while i < lines.size() and frames.size() < frame_count:
+			var row := lines[i].strip_edges()
+			i += 1
+			if row == "":
+				continue
+			var nums := row.split(" ", false)
+			var vals: PackedFloat32Array = []
+			for n in nums:
+				vals.append(float(n))
+			frames.append(vals)
+		return frames.size() == frame_count
+
+	func fk(frame: int) -> Array:
+		var f := clampi(frame, 0, frames.size() - 1)
+		var vals: PackedFloat32Array = frames[f]
+		var world_q: Array[Quaternion] = []
+		var world_p: Array[Vector3] = []
+		world_q.resize(names.size())
+		world_p.resize(names.size())
+		var cursor := 0
+		for i in names.size():
+			var ch: Array = channels[i]
+			if ch.is_empty():
+				var p := parent[i]
+				world_q[i] = world_q[p]
+				world_p[i] = world_p[p] + Basis(world_q[p]) * offset[i]
+				continue
+			var t := offset[i]
+			var rot: Array = []
+			for c in ch:
+				var v := vals[cursor]
+				cursor += 1
+				var cs := str(c)
+				if cs.ends_with("position"):
+					if cs.begins_with("X"):
+						t.x = v
+					elif cs.begins_with("Y"):
+						t.y = v
+					else:
+						t.z = v
+				else:
+					rot.append([cs.substr(0, 1), v])
+			# Empirical CMU order for this file: ZYX listing, R = Rz * Ry * Rx.
+			var local_q := Quaternion.IDENTITY
+			for k in range(rot.size() - 1, -1, -1):
+				var axis := Vector3.RIGHT
+				var letter := str(rot[k][0])
+				if letter == "Y":
+					axis = Vector3.UP
+				elif letter == "Z":
+					axis = Vector3.BACK
+				local_q = Quaternion(axis, deg_to_rad(float(rot[k][1]))) * local_q
+			var p := parent[i]
+			if p < 0:
+				world_q[i] = local_q
+				world_p[i] = t
+			else:
+				world_q[i] = world_q[p] * local_q
+				world_p[i] = world_p[p] + Basis(world_q[p]) * t
+		return [world_q, world_p]
+
+
 class _Baker:
 	var skel: Skeleton3D
+	var bvh: _Bvh
 	var n := 0
 	var par: Array[int] = []
-	var base_q: Array[Quaternion] = []
-	var base_p: Array[Vector3] = []
-	var base_s: Array[Vector3] = []
-	var q: Array[Quaternion] = []
-	var p: Array[Vector3] = []
-	var scl: Array[Vector3] = []
-	var cache: Array[Transform3D] = []
-	var seen: Array[int] = []
-	var gen := 1
+	var names: PackedStringArray = []
 	var id := {}
+	var rest_q: Array[Quaternion] = []
+	var rest_p: Array[Vector3] = []
+	var rest_s: Array[Vector3] = []
+	var bind_q: Array[Quaternion] = []
+	var bind_p: Array[Vector3] = []
+	var idle_q: Array[Quaternion] = []
+	var idle_p: Array[Vector3] = []
 	var src: Animation
-	var rot_track: Array[int] = []
-	var pos_track: Array[int] = []
-	var _l_ankle := Vector3.ZERO
-	var _r_ankle := Vector3.ZERO
-	var _r_toe_y := 0.0
-	var _l_foot_basis := Basis.IDENTITY
-	var _r_foot_basis := Basis.IDENTITY
-	var _foot_sign := 1.0
+	var prefix := "Armature/Skeleton3D:"
+	var scale := 0.022
+	var yaw := Basis.IDENTITY
+	var ready_hip := Vector3.ZERO
+	var mapped_src: Array[int] = []
+	var stance_yaw := 0.0
+	var stance_ready := false
 
-	func setup(skeleton: Skeleton3D, idle: Animation) -> void:
+	func setup(skeleton: Skeleton3D, idle: Animation, motion: _Bvh) -> void:
 		skel = skeleton
 		src = idle
+		bvh = motion
 		n = skel.get_bone_count()
 		par.resize(n)
-		base_q.resize(n)
-		base_p.resize(n)
-		base_s.resize(n)
-		q.resize(n)
-		p.resize(n)
-		scl.resize(n)
-		cache.resize(n)
-		seen.resize(n)
-		rot_track.resize(n)
-		pos_track.resize(n)
+		rest_q.resize(n)
+		rest_p.resize(n)
+		rest_s.resize(n)
+		bind_q.resize(n)
+		bind_p.resize(n)
+		idle_q.resize(n)
+		idle_p.resize(n)
+		mapped_src.resize(n)
 		for i in n:
 			par[i] = skel.get_bone_parent(i)
-			rot_track[i] = -1
-			pos_track[i] = -1
-			seen[i] = 0
-			id[skel.get_bone_name(i)] = i
+			names.append(skel.get_bone_name(i))
+			id[names[i]] = i
+			mapped_src[i] = -1
+			var rest := skel.get_bone_rest(i)
+			rest_q[i] = rest.basis.get_rotation_quaternion()
+			rest_p[i] = rest.origin
+			rest_s[i] = rest.basis.get_scale()
+		for src_name in MAP.keys():
+			var dst := str(MAP[src_name])
+			if id.has(dst) and bvh.index.has(src_name):
+				mapped_src[int(id[dst])] = int(bvh.index[src_name])
+		_read_prefix()
 		_apply_idle(0.25)
 		for i in n:
-			base_q[i] = skel.get_bone_pose_rotation(i)
-			base_p[i] = skel.get_bone_pose_position(i)
-			base_s[i] = skel.get_bone_pose_scale(i)
-		_reset()
-		_l_ankle = _glob(_b("mixamorig_LeftFoot")).origin
-		_r_ankle = _glob(_b("mixamorig_RightFoot")).origin
-		_r_toe_y = _glob(_b("mixamorig_RightToeBase")).origin.y
-		_l_foot_basis = _glob(_b("mixamorig_LeftFoot")).basis
-		_r_foot_basis = _glob(_b("mixamorig_RightFoot")).basis
-		_foot_sign = _probe_foot_sign()
+			idle_q[i] = skel.get_bone_pose_rotation(i)
+			idle_p[i] = skel.get_bone_pose_position(i)
+		_build_bind()
+		var rest_fk: Array = bvh.fk(0)
+		var ready_fk: Array = bvh.fk(FRAME_READY)
+		var hips_i := int(bvh.index["Hips"])
+		ready_hip = ready_fk[1][hips_i]
+		var mix_hip := skel.get_bone_global_rest(_bone("mixamorig_Hips")).origin
+		scale = mix_hip.y / maxf(ready_hip.y, 1.0)
+		_align_yaw(ready_fk)
+		print("MOCAP_RETARGET scale=%.5f ready_hip=%s mix_hip=%s" % [scale, ready_hip, mix_hip])
 
-	func bake_throw(crouch: bool) -> Array:
+	func bake_throw(crouch: bool) -> Animation:
 		var anim := Animation.new()
 		anim.length = DUR
 		anim.loop_mode = Animation.LOOP_NONE
-		_tracks(anim)
+		var tracks := _tracks(anim)
 		var steps := int(round(DUR * FPS))
-		var ready: Array = []
 		for step in steps + 1:
 			var t := float(step) / FPS
-			_pose_at(t, crouch)
-			if step == 0:
-				ready = [_snap_q(), _snap_p()]
-			_insert(anim, t)
+			_pose_time(t, crouch)
+			_insert(anim, tracks, t)
 			_audit(t, crouch)
-		return [anim, ready]
-
-	func bake_ready(snap: Array) -> Animation:
-		var anim := Animation.new()
-		anim.length = 2.40
-		anim.loop_mode = Animation.LOOP_LINEAR
-		_tracks(anim)
-		var rq: Array = snap[0]
-		var rp: Array = snap[1]
-		var steps := int(round(2.40 * FPS))
-		var spine := _b("mixamorig_Spine")
-		var hips := _b("mixamorig_Hips")
-		for step in steps + 1:
-			var t := float(step) / FPS
-			var breath := sin(TAU * t / 2.40)
-			for i in n:
-				q[i] = rq[i]
-				p[i] = rp[i]
-			if spine >= 0:
-				q[spine] = rq[spine] * Quaternion(Vector3.RIGHT, deg_to_rad(1.15) * breath)
-			if hips >= 0:
-				p[hips] = rp[hips] + Vector3(0.008 * breath, 0.003 * breath, 0.0)
-			_insert(anim, t)
 		return anim
 
-	func _pose_at(t: float, crouch: bool) -> void:
-		_reset()
+	func bake_ready(crouch: bool) -> Animation:
+		var anim := Animation.new()
+		anim.length = READY_LEN
+		anim.loop_mode = Animation.LOOP_LINEAR
+		var tracks := _tracks(anim)
+		var steps := int(round(READY_LEN * FPS))
+		for step in steps + 1:
+			var t := float(step) / FPS
+			var u := 0.5 + 0.5 * sin(TAU * t / READY_LEN)
+			var frame := int(round(lerpf(float(FRAME_IDLE_A), float(FRAME_IDLE_B), u)))
+			_pose_frame(frame, crouch)
+			_insert(anim, tracks, t)
+		return anim
+
+	func _pose_time(t: float, crouch: bool) -> void:
 		var s := clampf(t, 0.0, DUR)
-		var hips := _b("mixamorig_Hips")
-		var spine := _b("mixamorig_Spine")
-		var spine1 := _b("mixamorig_Spine1")
-		var spine2 := _b("mixamorig_Spine2")
-		var neck := _b("mixamorig_Neck")
-		var head := _b("mixamorig_Head")
-		# Negative yaw takes the throwing shoulder back. Positive opens it toward the water.
-		var hip_yaw := _curve(s, [[0.00, -0.15], [0.34, -0.08], [0.48, 0.05], [0.58, 0.18], [1.05, 0.06], [1.40, -0.15]])
-		var sp_yaw := _curve(s, [[0.00, -0.06], [0.40, -0.14], [0.48, -0.10], [0.56, -0.04], [0.58, 0.04], [1.05, 0.02], [1.40, -0.06]])
-		var sp1_yaw := _curve(s, [[0.00, -0.04], [0.42, -0.24], [0.50, -0.12], [0.58, 0.02], [1.05, 0.01], [1.40, -0.04]])
-		var ch_yaw := _curve(s, [[0.00, -0.02], [0.44, -0.12], [0.52, -0.06], [0.62, 0.00], [1.05, 0.00], [1.40, -0.02]])
-		var load := smoothstep(0.0, 0.36, s)
-		var open := smoothstep(0.50, 1.05, s)
-		var pitch := deg_to_rad(lerpf(lerpf(8.0, 12.0, load), 8.0, open))
-		var roll := deg_to_rad(lerpf(lerpf(6.0, 11.0, load), 6.0, open))
-		if hips >= 0:
-			var drop := (0.045 if not crouch else 0.108) + (0.012 if not crouch else 0.02) * load
-			drop = lerpf(drop, (0.040 if not crouch else 0.096), smoothstep(0.64, 1.05, s))
-			drop = lerpf(drop, (0.045 if not crouch else 0.108), smoothstep(1.05, 1.40, s))
-			var along := _curve(s, [[0.00, -0.01], [0.34, -0.045], [0.48, 0.02], [0.58, 0.055], [1.05, 0.03], [1.40, -0.01]])
-			var lat := _curve(s, [[0.00, -0.01], [0.34, -0.028], [0.58, 0.016], [1.05, 0.0], [1.40, -0.01]])
-			p[hips] = base_p[hips] + Vector3(lat, -drop, along)
-			_local(hips, 0.0, hip_yaw, roll * 0.35)
-		_local(spine, pitch * 0.62, sp_yaw, roll * 0.55)
-		_local(spine1, pitch * 0.22, sp1_yaw, roll * 0.25)
-		_local(spine2, pitch * 0.28, ch_yaw, roll * 0.20)
-		var coil := smoothstep(0.0, 0.36, s) * (1.0 - smoothstep(0.42, 0.64, s))
-		# The release reaches forward. The clavicle has to go with it or the vest
-		# tears at the armpit once the elbow opens.
-		var reach_k := smoothstep(0.44, 0.58, s) * (1.0 - smoothstep(0.92, 1.28, s))
-		var rclav := _b("mixamorig_RightShoulder")
-		var lclav := _b("mixamorig_LeftShoulder")
-		_local(rclav, deg_to_rad(-14.0) * coil + deg_to_rad(9.0) * reach_k, deg_to_rad(-8.0) * coil + deg_to_rad(14.0) * reach_k, deg_to_rad(-18.0) * coil + deg_to_rad(8.0) * reach_k)
-		_local(lclav, deg_to_rad(8.0) * coil + deg_to_rad(-4.0) * reach_k, deg_to_rad(6.0) * coil, deg_to_rad(12.0) * coil + deg_to_rad(-6.0) * reach_k)
-		_dirty()
-		_arms(s, crouch)
-		_legs(s, crouch)
-		_fingers(s)
-		_face(neck, head, s)
-		_dirty()
+		if s <= RELEASE:
+			var u := s / RELEASE
+			var frame := lerpf(float(FRAME_READY), float(FRAME_PEAK), u)
+			_pose_frame_f(frame, crouch)
+		elif s <= 1.05:
+			var u2 := (s - RELEASE) / (1.05 - RELEASE)
+			var frame2 := lerpf(float(FRAME_PEAK), float(FRAME_FOLLOW), u2)
+			_pose_frame_f(frame2, crouch)
+		else:
+			var u3 := smoothstep(1.05, DUR, s)
+			_pose_frame(FRAME_FOLLOW, crouch)
+			var q_follow: Array[Quaternion] = []
+			var p_follow: Array[Vector3] = []
+			q_follow.resize(n)
+			p_follow.resize(n)
+			for i in n:
+				q_follow[i] = skel.get_bone_pose_rotation(i)
+				p_follow[i] = skel.get_bone_pose_position(i)
+			_pose_frame(FRAME_READY, crouch)
+			for i in n:
+				skel.set_bone_pose_rotation(i, q_follow[i].slerp(skel.get_bone_pose_rotation(i), u3))
+				skel.set_bone_pose_position(i, p_follow[i].lerp(skel.get_bone_pose_position(i), u3))
 
-	func _arms(s: float, crouch: bool) -> void:
-		var r_up := _b("mixamorig_RightArm")
-		var r_mid := _b("mixamorig_RightForeArm")
-		var r_end := _b("mixamorig_RightHand")
-		var l_up := _b("mixamorig_LeftArm")
-		var l_mid := _b("mixamorig_LeftForeArm")
-		var l_end := _b("mixamorig_LeftHand")
-		if r_up < 0 or r_end < 0:
+	func _pose_frame_f(frame: float, crouch: bool) -> void:
+		var f0 := int(floor(frame))
+		var f1 := mini(f0 + 1, bvh.frames.size() - 1)
+		var u := frame - float(f0)
+		_pose_frame(f0, crouch)
+		if u < 0.001 or f1 == f0:
 			return
-		_dirty()
-		var shoulder: Vector3 = _glob(r_up).origin
-		var lsh: Vector3 = _glob(l_up).origin
-		# Windup stays coiled (~105°). The whip opens through ~75°. Release is a
-		# low front-right sidearm, elbow about 30°, clear of the hip and vest.
-		var theta := deg_to_rad(_curve(s, [
-			[0.00, -62.0], [0.36, -128.0], [0.46, -78.0], [0.48, -58.0],
-			[0.52, -44.0], [0.58, -34.0], [0.78, -16.0], [1.05, -8.0], [1.40, -62.0],
-		]))
-		var frac := _curve(s, [
-			[0.00, 0.64], [0.36, 0.608], [0.46, 0.72], [0.48, 0.793],
-			[0.52, 0.90], [0.58, 0.966], [0.78, 0.78], [1.05, 0.70], [1.40, 0.64],
-		])
-		var below := _curve(s, [
-			[0.00, 0.14], [0.36, 0.17], [0.48, 0.10], [0.52, 0.07],
-			[0.58, 0.05], [0.78, 0.06], [1.05, 0.05], [1.40, 0.14],
-		])
-		if not crouch:
-			below = below * 0.82 + 0.02
-		below /= Constants.MODEL_SCALE
-		var l1 := shoulder.distance_to(_glob(r_mid).origin)
-		var l2 := _glob(r_mid).origin.distance_to(_glob(r_end).origin)
-		var reach := clampf(frac, 0.54, 0.985) * (l1 + l2)
-		var hand := _on_arc(shoulder, theta, reach, shoulder.y - below)
-		var chest: Vector3 = _glob(_b("mixamorig_Spine2")).origin
-		if s >= 0.22 and s <= 0.48:
-			# The arc can fold the hand into the vest. Keep the reach, and aim
-			# further out along the shoulder and a little behind the hip.
-			var k := smoothstep(0.22, 0.34, s) * (1.0 - smoothstep(0.42, 0.50, s))
-			var rel := hand - shoulder
-			var horiz := Vector3(rel.x, 0.0, rel.z)
-			# Same coil length as the 105° windup, swung out to his right so
-			# the right-rear camera sees the hand past the hip.
-			# Bone lengths are short, so a deep drop leaves no horizontal reach
-			# and the hand hides under the armpit. Hold ~105° and spend the
-			# reach out to his right, a little behind the hip.
-			var drop_mag := minf(absf(rel.y), 0.055)
-			var reach_d := 0.148
-			var horiz_len := sqrt(maxf(reach_d * reach_d - drop_mag * drop_mag, 0.004))
-			var want := _RIGHT * horiz_len * 0.98 - _FWD * horiz_len * 0.10
-			hand.y = shoulder.y - drop_mag
-			var mixed := horiz.lerp(want, k)
-			if mixed.length() > 0.001:
-				hand = Vector3(shoulder.x + mixed.x, hand.y, shoulder.z + mixed.z)
-		var reach_cap := reach
-		if s >= 0.52 and s <= 1.20:
-			hand = _push(hand, chest, 0.12, 0.16)
-			hand = _cap(shoulder, hand, reach_cap)
-		var lead := _curve(s, [[0.00, 0.40], [0.36, 0.55], [0.48, 0.95], [0.58, 0.20], [0.82, 0.14], [1.40, 0.40]])
-		var pole_down := _curve(s, [[0.00, 0.55], [0.36, 0.18], [0.48, 0.40], [0.58, 0.10], [0.82, 0.04], [1.40, 0.55]])
-		var outward := _curve(s, [[0.00, 0.55], [0.36, 1.65], [0.48, 0.95], [0.58, 0.55], [0.82, 0.70], [1.05, 0.55], [1.40, 0.55]])
-		var pole := _dir(theta + lead) + _RIGHT * outward - Vector3.UP * pole_down
-		_solve(r_up, r_mid, r_end, hand, pole)
-		if s >= 0.52 and s <= 1.20:
-			var elbow: Vector3 = _glob(r_mid).origin
-			var hw: Vector3 = _glob(r_end).origin
-			var midp := elbow.lerp(hw, 0.55)
-			if _close(elbow, chest, 0.12) or _close(midp, chest, 0.14) or _close(hw, chest, 0.18):
-				var rel := hand - shoulder
-				var bent := minf(rel.length(), reach_cap)
-				if rel.length_squared() > 1e-8:
-					hand = shoulder + rel.normalized() * bent
-				hand = _push(hand, chest, 0.12, 0.16)
-				hand = _cap(shoulder, hand, reach_cap)
-				pole = pole + _RIGHT * 0.8 + _FWD * 0.25
-				_solve(r_up, r_mid, r_end, hand, pole)
-		var flick := smoothstep(0.52, 0.60, s) * (1.0 - smoothstep(0.88, 1.15, s))
-		if flick > 0.02 and r_mid >= 0:
-			q[r_mid] = q[r_mid] * Quaternion(Vector3.UP, flick * 0.7)
-			_dirty()
-		var l_fwd := _curve(s, [[0.00, 0.22], [0.36, 0.46], [0.52, 0.10], [0.70, 0.08], [1.05, 0.10], [1.40, 0.22]])
-		var l_out := _curve(s, [[0.00, 0.12], [0.36, 0.08], [0.52, 0.06], [1.05, 0.08], [1.40, 0.12]])
-		var l_drop := _curve(s, [[0.00, 0.18], [0.36, 0.26], [0.52, 0.24], [1.05, 0.22], [1.40, 0.18]])
-		var aim := lsh + _FWD * (l_fwd / Constants.MODEL_SCALE) - _RIGHT * (l_out / Constants.MODEL_SCALE) - Vector3.UP * (l_drop / Constants.MODEL_SCALE)
-		var llen := lsh.distance_to(_glob(l_mid).origin) + _glob(l_mid).origin.distance_to(_glob(l_end).origin)
-		var lrel := aim - lsh
-		var ldist := lrel.length()
-		var lreach := clampf(ldist, llen * 0.55, llen * 0.92)
-		if ldist > 0.001:
-			aim = lsh + lrel * (lreach / ldist)
-		var lpole := _FWD * 0.35 - _RIGHT * 0.15 - Vector3.UP
-		_solve(l_up, l_mid, l_end, aim, lpole)
+		var q0: Array[Quaternion] = []
+		var p0: Array[Vector3] = []
+		q0.resize(n)
+		p0.resize(n)
+		for i in n:
+			q0[i] = skel.get_bone_pose_rotation(i)
+			p0[i] = skel.get_bone_pose_position(i)
+		_pose_frame(f1, crouch)
+		for i in n:
+			skel.set_bone_pose_rotation(i, q0[i].slerp(skel.get_bone_pose_rotation(i), u))
+			skel.set_bone_pose_position(i, p0[i].lerp(skel.get_bone_pose_position(i), u))
 
-	func _legs(s: float, _crouch: bool) -> void:
-		var heel := smoothstep(0.54, 0.70, s) * (1.0 - smoothstep(1.08, 1.32, s))
-		var l_up := _b("mixamorig_LeftUpLeg")
-		var l_kn := _b("mixamorig_LeftLeg")
-		var l_ft := _b("mixamorig_LeftFoot")
-		var r_up := _b("mixamorig_RightUpLeg")
-		var r_kn := _b("mixamorig_RightLeg")
-		var r_ft := _b("mixamorig_RightFoot")
-		var l_goal := _l_ankle + Vector3(0.012, 0.0, 0.045)
-		var r_goal := _r_ankle + Vector3(-0.008, heel * 0.075, -0.03)
-		_solve(l_up, l_kn, l_ft, l_goal, _FWD + Vector3(0.15, 0.35, 0.0))
-		_solve(r_up, r_kn, r_ft, r_goal, _FWD + Vector3(-0.15, 0.35, 0.0))
-		_flat_foot(l_ft, _l_foot_basis)
-		_flat_foot(r_ft, _r_foot_basis)
-		if heel > 0.02 and r_ft >= 0:
-			var toe := _b("mixamorig_RightToeBase")
-			var best := 0.0
-			var err := 1.0
-			for step in 10:
-				var ang := deg_to_rad(float(step) * 7.0) * heel
-				_flat_foot(r_ft, _r_foot_basis)
-				q[r_ft] = q[r_ft] * Quaternion(Vector3.RIGHT, _foot_sign * ang)
-				_dirty()
-				var dy := absf(_glob(toe).origin.y - _r_toe_y)
-				if dy < err:
-					err = dy
-					best = ang
-			_flat_foot(r_ft, _r_foot_basis)
-			q[r_ft] = q[r_ft] * Quaternion(Vector3.RIGHT, _foot_sign * best)
-			_dirty()
+	func _pose_frame(frame: int, crouch: bool) -> void:
+		var fk: Array = bvh.fk(frame)
+		var src_q: Array = fk[0]
+		var src_p: Array = fk[1]
+		var rest_fk: Array = bvh.fk(0)
+		var rest_src_q: Array = rest_fk[0]
+		var world_q: Array[Quaternion] = []
+		var world_p: Array[Vector3] = []
+		world_q.resize(n)
+		world_p.resize(n)
+		for i in n:
+			skel.set_bone_pose_rotation(i, idle_q[i])
+			skel.set_bone_pose_position(i, idle_p[i])
+			skel.set_bone_pose_scale(i, rest_s[i])
+		for i in n:
+			var local_q := bind_q[i]
+			var local_p := bind_p[i]
+			var si := mapped_src[i]
+			if si >= 0:
+				var delta: Quaternion = yaw_q() * src_q[si] * rest_src_q[si].inverse() * yaw_q().inverse()
+				var target_world := delta * bind_q_world(i)
+				var parent_world := Quaternion.IDENTITY
+				if par[i] >= 0:
+					parent_world = world_q[par[i]]
+				local_q = parent_world.inverse() * target_world
+			if names[i] == "mixamorig_Hips":
+				var hp: Vector3 = src_p[si]
+				var delta_h := yaw * ((hp - ready_hip) * scale)
+				local_p = rest_p[i] + delta_h
+			world_q[i] = local_q if par[i] < 0 else world_q[par[i]] * local_q
+			var parent_p := Vector3.ZERO
+			var parent_basis := Basis.IDENTITY
+			if par[i] >= 0:
+				parent_p = world_p[par[i]]
+				parent_basis = Basis(world_q[par[i]])
+			world_p[i] = parent_p + parent_basis * local_p
+			skel.set_bone_pose_rotation(i, local_q)
+			skel.set_bone_pose_position(i, local_p)
+		_fingers(frame)
+		if crouch:
+			_crouch()
+		skel.force_update_all_bone_transforms()
+		_sideways()
+		skel.force_update_all_bone_transforms()
 
-	func _fingers(s: float) -> void:
+	func yaw_q() -> Quaternion:
+		return yaw.get_rotation_quaternion()
+
+	func bind_q_world(i: int) -> Quaternion:
+		var q := bind_q[i]
+		var p := par[i]
+		while p >= 0:
+			q = bind_q[p] * q
+			p = par[p]
+		return q
+
+	func _build_bind() -> void:
+		var rest_fk: Array = bvh.fk(0)
+		var src_p: Array = rest_fk[1]
+		# Start from the Mixamo rest pose, then swing each mapped bone onto the
+		# BVH T-pose direction so the later world delta has a matching bind.
+		for i in n:
+			bind_q[i] = rest_q[i]
+			bind_p[i] = rest_p[i]
+		for i in n:
+			var si := mapped_src[i]
+			if si < 0:
+				continue
+			var child_src := _src_child(si)
+			var child_dst := _dst_child(i)
+			if child_src < 0 or child_dst < 0:
+				continue
+			var dst_from := _bind_world_p(i)
+			var dst_to := _bind_world_p(child_dst)
+			var src_dir: Vector3 = src_p[child_src] - src_p[si]
+			if src_dir.length_squared() < 1e-8 or dst_from.distance_squared_to(dst_to) < 1e-8:
+				continue
+			var swing := _swing(dst_to - dst_from, src_dir)
+			_rotate_bind_world(i, swing)
+			var twist_src := _src_twist(si, src_p)
+			var twist_dst := _dst_twist(i)
+			if twist_src.length_squared() > 1e-6 and twist_dst.length_squared() > 1e-6:
+				var axis := src_dir.normalized()
+				var a := _project(twist_dst, axis)
+				var b := _project(twist_src, axis)
+				if a.length_squared() > 1e-6 and b.length_squared() > 1e-6:
+					var ang := a.normalized().signed_angle_to(b.normalized(), axis)
+					_rotate_bind_world(i, Quaternion(axis, ang))
+
+	func _src_child(si: int) -> int:
+		var nm := bvh.names[si]
+		var prefer := {
+			"Hips": "LowerBack",
+			"LowerBack": "Spine",
+			"Spine": "Spine1",
+			"Spine1": "Neck",
+			"Neck": "Neck1",
+			"Neck1": "Head",
+			"Head": "Head_end",
+			"LeftShoulder": "LeftArm",
+			"LeftArm": "LeftForeArm",
+			"LeftForeArm": "LeftHand",
+			"LeftHand": "LeftFingerBase",
+			"RightShoulder": "RightArm",
+			"RightArm": "RightForeArm",
+			"RightForeArm": "RightHand",
+			"RightHand": "RightFingerBase",
+			"LeftUpLeg": "LeftLeg",
+			"LeftLeg": "LeftFoot",
+			"LeftFoot": "LeftToeBase",
+			"LeftToeBase": "LeftToeBase_end",
+			"RightUpLeg": "RightLeg",
+			"RightLeg": "RightFoot",
+			"RightFoot": "RightToeBase",
+			"RightToeBase": "RightToeBase_end",
+		}
+		if prefer.has(nm) and bvh.index.has(prefer[nm]):
+			return int(bvh.index[prefer[nm]])
+		for j in bvh.names.size():
+			if bvh.parent[j] == si:
+				return j
+		return -1
+
+	func _dst_child(i: int) -> int:
+		var nm := names[i]
+		var prefer := {
+			"mixamorig_Hips": "mixamorig_Spine",
+			"mixamorig_Spine": "mixamorig_Spine1",
+			"mixamorig_Spine1": "mixamorig_Spine2",
+			"mixamorig_Spine2": "mixamorig_Neck",
+			"mixamorig_Neck": "mixamorig_Head",
+			"mixamorig_Head": "mixamorig_HeadTop_End",
+			"mixamorig_LeftShoulder": "mixamorig_LeftArm",
+			"mixamorig_LeftArm": "mixamorig_LeftForeArm",
+			"mixamorig_LeftForeArm": "mixamorig_LeftHand",
+			"mixamorig_LeftHand": "mixamorig_LeftHandMiddle1",
+			"mixamorig_RightShoulder": "mixamorig_RightArm",
+			"mixamorig_RightArm": "mixamorig_RightForeArm",
+			"mixamorig_RightForeArm": "mixamorig_RightHand",
+			"mixamorig_RightHand": "mixamorig_RightHandMiddle1",
+			"mixamorig_LeftUpLeg": "mixamorig_LeftLeg",
+			"mixamorig_LeftLeg": "mixamorig_LeftFoot",
+			"mixamorig_LeftFoot": "mixamorig_LeftToeBase",
+			"mixamorig_LeftToeBase": "mixamorig_LeftToe_End",
+			"mixamorig_RightUpLeg": "mixamorig_RightLeg",
+			"mixamorig_RightLeg": "mixamorig_RightFoot",
+			"mixamorig_RightFoot": "mixamorig_RightToeBase",
+			"mixamorig_RightToeBase": "mixamorig_RightToe_End",
+		}
+		if prefer.has(nm) and id.has(prefer[nm]):
+			return int(id[prefer[nm]])
+		for j in n:
+			if par[j] == i:
+				return j
+		return -1
+
+	func _src_twist(si: int, src_p: Array) -> Vector3:
+		var nm := bvh.names[si]
+		if nm == "Hips" or nm == "LowerBack" or nm == "Spine" or nm == "Spine1":
+			if bvh.index.has("LeftUpLeg") and bvh.index.has("RightUpLeg"):
+				return src_p[int(bvh.index["LeftUpLeg"])] - src_p[int(bvh.index["RightUpLeg"])]
+		if nm == "LeftArm" or nm == "RightArm" or nm == "LeftForeArm" or nm == "RightForeArm":
+			return Vector3.UP
+		if nm.ends_with("UpLeg") or nm.ends_with("Leg"):
+			return Vector3.FORWARD
+		return Vector3.ZERO
+
+	func _dst_twist(i: int) -> Vector3:
+		var nm := names[i]
+		if nm == "mixamorig_Hips" or nm.begins_with("mixamorig_Spine"):
+			var l := _bone("mixamorig_LeftUpLeg")
+			var r := _bone("mixamorig_RightUpLeg")
+			if l >= 0 and r >= 0:
+				return _bind_world_p(l) - _bind_world_p(r)
+		if nm.ends_with("Arm") or nm.ends_with("ForeArm"):
+			return Vector3.UP
+		if nm.ends_with("UpLeg") or nm.ends_with("Leg"):
+			return Vector3.FORWARD
+		return Vector3.ZERO
+
+	func _align_yaw(ready_fk: Array) -> void:
+		var src_p: Array = ready_fk[1]
+		var hips := int(bvh.index["Hips"])
+		var hand := int(bvh.index["RightHand"])
+		# Release travels +Z in this clip. Keep that heading on skeleton +Z.
+		var peak: Array = bvh.fk(FRAME_PEAK)
+		var prev: Array = bvh.fk(FRAME_PEAK - 1)
+		var vel: Vector3 = peak[1][hand] - prev[1][hand]
+		vel.y = 0.0
+		if vel.length_squared() < 1e-6:
+			vel = Vector3.FORWARD
+		var from := vel.normalized()
+		# Mixamo skeleton faces +Z. Godot FORWARD is -Z, which would flip the throw.
+		var to := Vector3(0.0, 0.0, 1.0)
+		var ang := from.signed_angle_to(to, Vector3.UP)
+		yaw = Basis(Vector3.UP, ang)
+		print("MOCAP_YAW deg=%.2f ready_lsh=%s" % [rad_to_deg(ang), src_p[int(bvh.index["LeftArm"])] - src_p[hips]])
+
+	func _sideways() -> void:
+		# 124_13 is a pitch: at the coil the shoulder line is about 40 deg off the
+		# throw. A skip stands side-on. Yaw the body once, keep the mocap arm
+		# world rotations so the elbow stays on the recorded bend, and put the
+		# feet back on the same patch of deck.
+		if not stance_ready:
+			_measure_stance()
+		if absf(stance_yaw) < 0.01:
+			return
+		var arm_q := {}
+		for bone_name in [
+			"mixamorig_LeftArm", "mixamorig_LeftForeArm", "mixamorig_LeftHand",
+			"mixamorig_RightArm", "mixamorig_RightForeArm", "mixamorig_RightHand",
+		]:
+			var bi := _bone(bone_name)
+			if bi >= 0:
+				arm_q[bone_name] = skel.get_bone_global_pose(bi).basis.get_rotation_quaternion()
+		var lf := skel.get_bone_global_pose(_bone("mixamorig_LeftFoot")).origin
+		var rf := skel.get_bone_global_pose(_bone("mixamorig_RightFoot")).origin
+		var feet := (lf + rf) * 0.5
+		var hips := _bone("mixamorig_Hips")
+		_set_world_q(hips, Quaternion(Vector3.UP, stance_yaw) * skel.get_bone_global_pose(hips).basis.get_rotation_quaternion())
+		skel.force_update_all_bone_transforms()
+		var lf2 := skel.get_bone_global_pose(_bone("mixamorig_LeftFoot")).origin
+		var rf2 := skel.get_bone_global_pose(_bone("mixamorig_RightFoot")).origin
+		var slip := feet - (lf2 + rf2) * 0.5
+		slip.y = 0.0
+		var hp := skel.get_bone_pose_position(hips)
+		var parent_i := par[hips]
+		if parent_i >= 0:
+			slip = skel.get_bone_global_pose(parent_i).basis.inverse() * slip
+		skel.set_bone_pose_position(hips, hp + slip)
+		skel.force_update_all_bone_transforms()
+		for bone_name in [
+			"mixamorig_LeftArm", "mixamorig_LeftForeArm", "mixamorig_LeftHand",
+			"mixamorig_RightArm", "mixamorig_RightForeArm", "mixamorig_RightHand",
+		]:
+			if arm_q.has(bone_name):
+				_set_world_q(_bone(bone_name), arm_q[bone_name])
+				skel.force_update_all_bone_transforms()
+
+	func _measure_stance() -> void:
+		stance_ready = true
+		var lsh := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin
+		var rsh := skel.get_bone_global_pose(_bone("mixamorig_RightArm")).origin
+		# Left shoulder toward the throw means the shoulder line itself runs seaward.
+		var dir := lsh - rsh
+		dir.y = 0.0
+		if dir.length_squared() < 1e-6:
+			stance_yaw = 0.0
+			return
+		stance_yaw = dir.normalized().signed_angle_to(Vector3(0.0, 0.0, 1.0), Vector3.UP)
+		print("MOCAP_SIDEWAYS deg=%.1f" % rad_to_deg(stance_yaw))
+
+	func _set_world_q(bone: int, world_q: Quaternion) -> void:
+		if bone < 0:
+			return
+		var parent_q := Quaternion.IDENTITY
+		if par[bone] >= 0:
+			parent_q = skel.get_bone_global_pose(par[bone]).basis.get_rotation_quaternion()
+		skel.set_bone_pose_rotation(bone, parent_q.inverse() * world_q)
+
+	func _crouch() -> void:
+		var hips := _bone("mixamorig_Hips")
+		if hips >= 0:
+			var hp := skel.get_bone_pose_position(hips)
+			hp.y -= 0.055
+			skel.set_bone_pose_position(hips, hp)
+		_add_local("mixamorig_LeftUpLeg", Vector3.RIGHT, 18.0)
+		_add_local("mixamorig_RightUpLeg", Vector3.RIGHT, 18.0)
+		_add_local("mixamorig_LeftLeg", Vector3.RIGHT, -32.0)
+		_add_local("mixamorig_RightLeg", Vector3.RIGHT, -32.0)
+		_add_local("mixamorig_Spine", Vector3.RIGHT, 10.0)
+		_add_local("mixamorig_Spine1", Vector3.RIGHT, 6.0)
+
+	func _fingers(frame: int) -> void:
 		var curl := 0.72
-		if s >= 0.54 and s < 1.05:
-			curl = 0.0 if s >= 0.62 else clampf(1.0 - (s - 0.54) / 0.08, 0.0, 1.0)
-		elif s >= 1.05:
-			curl = lerpf(0.0, 0.72, smoothstep(1.05, 1.40, s))
+		var t := _frame_to_time(frame)
+		if t >= 0.54 and t < 1.05:
+			curl = 0.0 if t >= 0.62 else clampf(1.0 - (t - 0.54) / 0.08, 0.0, 1.0)
+		elif t >= 1.05:
+			curl = lerpf(0.0, 0.72, smoothstep(1.05, 1.40, t))
+		for i in n:
+			if names[i].contains("Hand") and names[i] != "mixamorig_LeftHand" and names[i] != "mixamorig_RightHand":
+				skel.set_bone_pose_rotation(i, idle_q[i])
 		if curl < 0.02:
 			return
-		_bend("mixamorig_RightHandIndex1", 0.32 * curl)
-		_bend("mixamorig_RightHandIndex2", 1.05 * curl)
-		_bend("mixamorig_RightHandIndex3", 0.62 * curl)
-		_bend("mixamorig_RightHandMiddle1", 1.15 * curl)
-		_bend("mixamorig_RightHandMiddle2", 1.28 * curl)
-		_bend("mixamorig_RightHandMiddle3", 0.88 * curl)
-		_bend("mixamorig_RightHandRing1", 0.72 * curl)
-		_bend("mixamorig_RightHandRing2", 0.84 * curl)
-		_bend("mixamorig_RightHandRing3", 0.58 * curl)
-		_bend("mixamorig_RightHandPinky1", 0.42 * curl)
-		_bend("mixamorig_RightHandPinky2", 0.55 * curl)
-		_bend("mixamorig_RightHandPinky3", 0.38 * curl)
-		_bend("mixamorig_RightHandThumb1", -0.42 * curl)
-		_bend("mixamorig_RightHandThumb2", -0.58 * curl)
-		_bend("mixamorig_RightHandThumb3", -0.36 * curl)
+		_bend_finger("mixamorig_RightHandIndex1", 0.32 * curl)
+		_bend_finger("mixamorig_RightHandIndex2", 1.05 * curl)
+		_bend_finger("mixamorig_RightHandIndex3", 0.62 * curl)
+		_bend_finger("mixamorig_RightHandMiddle1", 1.15 * curl)
+		_bend_finger("mixamorig_RightHandMiddle2", 1.28 * curl)
+		_bend_finger("mixamorig_RightHandMiddle3", 0.88 * curl)
+		_bend_finger("mixamorig_RightHandRing1", 0.72 * curl)
+		_bend_finger("mixamorig_RightHandRing2", 0.84 * curl)
+		_bend_finger("mixamorig_RightHandRing3", 0.58 * curl)
+		_bend_finger("mixamorig_RightHandPinky1", 0.42 * curl)
+		_bend_finger("mixamorig_RightHandPinky2", 0.55 * curl)
+		_bend_finger("mixamorig_RightHandPinky3", 0.38 * curl)
+		_bend_finger("mixamorig_RightHandThumb1", -0.42 * curl)
+		_bend_finger("mixamorig_RightHandThumb2", -0.58 * curl)
+		_bend_finger("mixamorig_RightHandThumb3", -0.36 * curl)
 
-	func _face(neck: int, head: int, s: float) -> void:
-		if head < 0:
-			return
-		_dirty()
-		var hb := _glob(head).basis
-		var face := hb.x
-		face.y = 0.0
-		if face.length_squared() > 1e-6:
-			var yaw := face.normalized().signed_angle_to(_FWD, Vector3.UP)
-			yaw = clampf(yaw, deg_to_rad(-50.0), deg_to_rad(50.0))
-			if neck >= 0:
-				_turn(neck, Vector3.UP, yaw * 0.42)
-				_dirty()
-			hb = _glob(head).basis
-			face = hb.x
-			face.y = 0.0
-			if face.length_squared() > 1e-6:
-				yaw = face.normalized().signed_angle_to(_FWD, Vector3.UP)
-				_turn(head, Vector3.UP, clampf(yaw, deg_to_rad(-40.0), deg_to_rad(40.0)))
-				_dirty()
-		var level := smoothstep(0.46, 0.54, s) * (1.0 - smoothstep(1.05, 1.35, s))
-		if level < 0.02:
-			return
-		hb = _glob(head).basis
-		var lateral := hb.z
-		if lateral.length_squared() < 1e-6:
-			return
-		var roll := asin(clampf(lateral.normalized().y, -1.0, 1.0))
-		if absf(roll) < deg_to_rad(1.2):
-			return
-		var axis := hb.x.normalized()
-		var comp := roll * 0.82 * level
-		if neck >= 0:
-			_turn(neck, axis, comp * 0.45)
-			_dirty()
-		hb = _glob(head).basis
-		_turn(head, hb.x.normalized(), comp * 0.55)
-		_dirty()
+	func _frame_to_time(frame: int) -> float:
+		if frame <= FRAME_READY:
+			return 0.0
+		if frame <= FRAME_PEAK:
+			return RELEASE * float(frame - FRAME_READY) / float(FRAME_PEAK - FRAME_READY)
+		if frame <= FRAME_FOLLOW:
+			return RELEASE + (1.05 - RELEASE) * float(frame - FRAME_PEAK) / float(FRAME_FOLLOW - FRAME_PEAK)
+		return 1.05
 
-	func _probe_foot_sign() -> float:
-		var toe := _b("mixamorig_RightToeBase")
-		var foot := _b("mixamorig_RightFoot")
-		if toe < 0 or foot < 0:
-			return 1.0
-		var before := _glob(toe).origin.y - _glob(foot).origin.y
-		q[foot] = q[foot] * Quaternion(Vector3.RIGHT, deg_to_rad(20.0))
-		_dirty()
-		var after := _glob(toe).origin.y - _glob(foot).origin.y
-		_reset()
-		# Positive local X should drop the toe (heel up around the ankle is the other way).
-		# Heel-up keeps the toe down, so we want the sign that lowers the toe relative to the ankle.
-		return 1.0 if after < before else -1.0
+	func _bend_finger(bone_name: String, ang: float) -> void:
+		var bone := _bone(bone_name)
+		if bone < 0:
+			return
+		skel.set_bone_pose_rotation(bone, idle_q[bone] * Quaternion(Vector3.RIGHT, ang))
 
-	func _flat_foot(foot: int, idle_basis: Basis) -> void:
-		if foot < 0:
+	func _add_local(bone_name: String, axis: Vector3, deg: float) -> void:
+		var bone := _bone(bone_name)
+		if bone < 0:
 			return
-		var parent_b := Basis.IDENTITY
-		if par[foot] >= 0:
-			parent_b = _glob(par[foot]).basis
-		q[foot] = (parent_b.inverse() * idle_basis).get_rotation_quaternion()
-		_dirty()
+		skel.set_bone_pose_rotation(bone, skel.get_bone_pose_rotation(bone) * Quaternion(axis, deg_to_rad(deg)))
 
-	func _solve(up_i: int, mid_i: int, end_i: int, goal: Vector3, pole_hint: Vector3) -> void:
-		if up_i < 0 or mid_i < 0 or end_i < 0:
+	func _rotate_bind_world(i: int, swing: Quaternion) -> void:
+		if swing.is_equal_approx(Quaternion.IDENTITY):
 			return
-		var hip: Vector3 = _glob(up_i).origin
-		var mid: Vector3 = _glob(mid_i).origin
-		var tip: Vector3 = _glob(end_i).origin
-		var len1 := hip.distance_to(mid)
-		var len2 := mid.distance_to(tip)
-		if len1 < 0.01 or len2 < 0.01:
-			return
-		var to_t := goal - hip
-		if to_t.length_squared() < 1e-8:
-			return
-		var dist := clampf(to_t.length(), absf(len1 - len2) + 0.004, (len1 + len2) * 0.995)
-		var dir := to_t.normalized()
-		var pole := pole_hint
-		if pole.length_squared() < 1e-6:
-			pole = Vector3.UP
-		var ax := dir.cross(pole)
-		if ax.length_squared() < 1e-8:
-			ax = dir.cross(Vector3.UP)
-		ax = ax.normalized()
-		var cos_a := clampf((len1 * len1 + dist * dist - len2 * len2) / (2.0 * len1 * dist), -1.0, 1.0)
-		var sin_a := sqrt(maxf(0.0, 1.0 - cos_a * cos_a))
-		var side_v := ax.cross(dir).normalized()
-		var elbow := hip + dir * (len1 * cos_a) + side_v * (len1 * sin_a)
-		_aim(up_i, mid_i, elbow)
-		var nk: Vector3 = _glob(mid_i).origin
-		var to_a := goal - nk
-		if to_a.length_squared() < 1e-8:
-			return
-		_aim(mid_i, end_i, nk + to_a.normalized() * len2)
+		var world := bind_q_world(i)
+		var target := swing * world
+		var parent_world := Quaternion.IDENTITY
+		if par[i] >= 0:
+			parent_world = bind_q_world(par[i])
+		bind_q[i] = parent_world.inverse() * target
 
-	func _aim(bone: int, child: int, target: Vector3) -> void:
-		var gb := _glob(bone)
-		var gc := _glob(child)
-		var current := gc.origin - gb.origin
-		var desired := target - gb.origin
-		if current.length_squared() < 1e-8 or desired.length_squared() < 1e-8:
-			return
-		var a := current.normalized()
-		var b := desired.normalized()
-		if a.dot(b) > 0.9995:
-			return
-		var swing := Quaternion.IDENTITY
-		if a.dot(b) < -0.9995:
+	func _bind_world_p(i: int) -> Vector3:
+		var p := bind_p[i]
+		var q := bind_q[i]
+		var idx := i
+		while par[idx] >= 0:
+			idx = par[idx]
+			p = bind_p[idx] + Basis(bind_q[idx]) * p
+			q = bind_q[idx] * q
+		return p
+
+	func _swing(from: Vector3, to: Vector3) -> Quaternion:
+		var a := from.normalized()
+		var b := to.normalized()
+		var d := clampf(a.dot(b), -1.0, 1.0)
+		if d > 0.9995:
+			return Quaternion.IDENTITY
+		if d < -0.9995:
 			var axis := a.cross(Vector3.UP)
 			if axis.length_squared() < 1e-6:
 				axis = a.cross(Vector3.RIGHT)
-			swing = Quaternion(axis.normalized(), PI)
-		else:
-			swing = Quaternion(a, b)
-		var parent_b := Basis.IDENTITY
-		if par[bone] >= 0:
-			parent_b = _glob(par[bone]).basis
-		var spun := Basis(swing) * gb.basis
-		q[bone] = (parent_b.inverse() * spun).get_rotation_quaternion()
-		_dirty()
+			return Quaternion(axis.normalized(), PI)
+		return Quaternion(a, b)
 
-	func _on_arc(shoulder: Vector3, theta: float, reach: float, plane_y: float) -> Vector3:
-		var dir := _dir(theta)
-		var dy := plane_y - shoulder.y
-		var cap := sqrt(maxf(reach * reach - 0.002, 0.0))
-		dy = clampf(dy, -cap, cap)
-		var horiz := sqrt(maxf(reach * reach - dy * dy, 0.0001))
-		return Vector3(shoulder.x, shoulder.y + dy, shoulder.z) + dir * horiz
+	func _project(v: Vector3, axis: Vector3) -> Vector3:
+		return v - axis * v.dot(axis)
 
-	func _dir(theta: float) -> Vector3:
-		return (_FWD * cos(theta) - _RIGHT * sin(theta)).normalized()
-
-	func _push(point: Vector3, chest: Vector3, min_ahead: float, min_dist: float) -> Vector3:
-		var y := point.y
-		var ahead := (point - chest).dot(_FWD)
-		var side := (point - chest).dot(_RIGHT)
-		if ahead < min_ahead:
-			point += _FWD * (min_ahead - ahead)
-			ahead = min_ahead
-		var dist := sqrt(ahead * ahead + side * side)
-		if dist < min_dist and dist > 0.0001:
-			point += (_FWD * ahead + _RIGHT * side).normalized() * (min_dist - dist)
-		point.y = y
-		return point
-
-	func _close(point: Vector3, chest: Vector3, min_dist: float) -> bool:
-		var rel := point - chest
-		rel.y = 0.0
-		if rel.dot(_FWD) < 0.01:
-			return false
-		return rel.length() < min_dist
-
-	func _cap(shoulder: Vector3, hand: Vector3, reach: float) -> Vector3:
-		var rel := hand - shoulder
-		var dist := rel.length()
-		if dist > reach and dist > 0.001:
-			return shoulder + rel * (reach / dist)
-		return hand
-
-	func _local(bone: int, rx: float, ry: float, rz: float) -> void:
-		if bone < 0:
-			return
-		var extra := Quaternion(Vector3.RIGHT, rx) * Quaternion(Vector3.UP, ry) * Quaternion(Vector3.FORWARD, rz)
-		q[bone] = base_q[bone] * extra
-
-	func _bend(bone_name: String, ang: float) -> void:
-		var bone := _b(bone_name)
-		if bone < 0:
-			return
-		q[bone] = base_q[bone] * Quaternion(Vector3.RIGHT, ang)
-
-	func _turn(bone: int, axis_in_skel: Vector3, angle: float) -> void:
-		if bone < 0 or absf(angle) < 0.0008 or axis_in_skel.length_squared() < 1e-8:
-			return
-		var parent_b := Basis.IDENTITY
-		if par[bone] >= 0:
-			parent_b = _glob(par[bone]).basis
-		var local_axis: Vector3 = parent_b.inverse() * axis_in_skel
-		if local_axis.length_squared() < 1e-8:
-			return
-		q[bone] = Quaternion(local_axis.normalized(), angle) * q[bone]
-
-	func _audit(t: float, crouch: bool) -> void:
-		var marks := {"ready": 0.0, "wind": 0.36, "whip": 0.48, "release": 0.58, "follow": 0.82}
-		var tag := ""
-		for k in marks:
-			if absf(t - float(marks[k])) < 0.5 / FPS:
-				tag = str(k)
-		if tag == "":
-			return
-		_dirty()
-		var hand: Vector3 = _glob(_b("mixamorig_RightHand")).origin
-		var elbow: Vector3 = _glob(_b("mixamorig_RightForeArm")).origin
-		var shoulder: Vector3 = _glob(_b("mixamorig_RightArm")).origin
-		var lhand: Vector3 = _glob(_b("mixamorig_LeftHand")).origin
-		var lsh: Vector3 = _glob(_b("mixamorig_LeftArm")).origin
-		var chest: Vector3 = _glob(_b("mixamorig_Spine2")).origin
-		var rfoot: Vector3 = _glob(_b("mixamorig_RightFoot")).origin
-		var lfoot: Vector3 = _glob(_b("mixamorig_LeftFoot")).origin
-		var rtoe: Vector3 = _glob(_b("mixamorig_RightToeBase")).origin
-		var upper := elbow - shoulder
-		var fore := hand - elbow
-		var bend := 0.0
-		if upper.length_squared() > 1e-6 and fore.length_squared() > 1e-6:
-			bend = rad_to_deg(acos(clampf(upper.normalized().dot(fore.normalized()), -1.0, 1.0)))
-		var sc := Constants.MODEL_SCALE
-		var rel := hand - chest
-		var ahead := rel.dot(_FWD)
-		var side := rel.dot(_RIGHT)
-		var clear := Vector2(ahead, side).length() * sc
-		var sh_ahead := (hand - shoulder).dot(_FWD) * sc
-		print("BAKE %s %s bend=%.0f hand_deck=%.2f sh_deck=%.2f lhand_z=%.2f ahead=%.2f sh_ahead=%.2f side=%.2f clear=%.2f toe_dy=%.2f" % [
-			"crouch" if crouch else "stand", tag, bend,
-			0.025 + hand.y * sc, 0.025 + shoulder.y * sc, (lhand - lsh).dot(_FWD),
-			ahead * sc, sh_ahead, side * sc, clear, (rtoe.y - rfoot.y) * sc,
-		])
-
-	func _tracks(anim: Animation) -> void:
+	func _tracks(anim: Animation) -> Dictionary:
+		var rot_track: Array[int] = []
+		var pos_track: Array[int] = []
+		rot_track.resize(n)
+		pos_track.resize(n)
 		for i in n:
 			rot_track[i] = -1
 			pos_track[i] = -1
-		var prefix := "Armature/Skeleton3D:"
 		for i in src.get_track_count():
 			var path := str(src.track_get_path(i))
 			var colon := path.rfind(":")
-			if colon >= 0:
-				prefix = path.substr(0, colon + 1)
 			var bone := path.substr(colon + 1) if colon >= 0 else path
 			var bi: int = id.get(bone, -1)
 			if bi < 0:
@@ -578,56 +752,72 @@ class _Baker:
 			elif typ == Animation.TYPE_POSITION_3D:
 				pos_track[bi] = ti
 			elif typ == Animation.TYPE_SCALE_3D:
-				anim.scale_track_insert_key(ti, 0.0, base_s[bi])
-		for bone_name in [
-			"mixamorig_RightHandIndex1", "mixamorig_RightHandIndex2", "mixamorig_RightHandIndex3",
-			"mixamorig_RightHandMiddle1", "mixamorig_RightHandMiddle2", "mixamorig_RightHandMiddle3",
-			"mixamorig_RightHandRing1", "mixamorig_RightHandRing2", "mixamorig_RightHandRing3",
-			"mixamorig_RightHandPinky1", "mixamorig_RightHandPinky2", "mixamorig_RightHandPinky3",
-			"mixamorig_RightHandThumb1", "mixamorig_RightHandThumb2", "mixamorig_RightHandThumb3",
-		]:
-			var bi: int = id.get(bone_name, -1)
-			if bi < 0 or rot_track[bi] >= 0:
-				continue
-			var ti := anim.add_track(Animation.TYPE_ROTATION_3D)
-			anim.track_set_path(ti, NodePath(prefix + bone_name))
-			anim.track_set_interpolation_type(ti, Animation.INTERPOLATION_LINEAR)
-			rot_track[bi] = ti
-
-	func _insert(anim: Animation, t: float) -> void:
+				anim.scale_track_insert_key(ti, 0.0, rest_s[bi])
 		for i in n:
 			if rot_track[i] >= 0:
-				anim.rotation_track_insert_key(rot_track[i], t, q[i])
+				continue
+			if not (mapped_src[i] >= 0 or names[i].contains("Hand")):
+				continue
+			var ti2 := anim.add_track(Animation.TYPE_ROTATION_3D)
+			anim.track_set_path(ti2, NodePath(prefix + names[i]))
+			anim.track_set_interpolation_type(ti2, Animation.INTERPOLATION_LINEAR)
+			rot_track[i] = ti2
+		var hips := _bone("mixamorig_Hips")
+		if hips >= 0 and pos_track[hips] < 0:
+			var ti3 := anim.add_track(Animation.TYPE_POSITION_3D)
+			anim.track_set_path(ti3, NodePath(prefix + "mixamorig_Hips"))
+			anim.track_set_interpolation_type(ti3, Animation.INTERPOLATION_LINEAR)
+			pos_track[hips] = ti3
+		return {"rot": rot_track, "pos": pos_track}
+
+	func _insert(anim: Animation, tracks: Dictionary, t: float) -> void:
+		var rot_track: Array = tracks["rot"]
+		var pos_track: Array = tracks["pos"]
+		for i in n:
+			if rot_track[i] >= 0:
+				anim.rotation_track_insert_key(rot_track[i], t, skel.get_bone_pose_rotation(i))
 			if pos_track[i] >= 0:
-				anim.position_track_insert_key(pos_track[i], t, p[i])
+				anim.position_track_insert_key(pos_track[i], t, skel.get_bone_pose_position(i))
 
-	func _snap_q() -> Array:
-		var out: Array[Quaternion] = []
-		out.resize(n)
-		for i in n:
-			out[i] = q[i]
-		return out
+	func _audit(t: float, crouch: bool) -> void:
+		var marks := {"ready": 0.0, "wind": 0.36, "whip": 0.48, "release": 0.58, "follow": 0.82}
+		var tag := ""
+		for k in marks:
+			if absf(t - float(marks[k])) < 0.5 / FPS:
+				tag = str(k)
+		if tag == "":
+			return
+		skel.force_update_all_bone_transforms()
+		var hand := skel.get_bone_global_pose(_bone("mixamorig_RightHand")).origin
+		var elbow := skel.get_bone_global_pose(_bone("mixamorig_RightForeArm")).origin
+		var shoulder := skel.get_bone_global_pose(_bone("mixamorig_RightArm")).origin
+		var lsh := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin
+		var hips := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin
+		var lfoot := skel.get_bone_global_pose(_bone("mixamorig_LeftFoot")).origin
+		var rfoot := skel.get_bone_global_pose(_bone("mixamorig_RightFoot")).origin
+		var upper := elbow - shoulder
+		var fore := hand - elbow
+		var bend := 0.0
+		if upper.length_squared() > 1e-6 and fore.length_squared() > 1e-6:
+			bend = rad_to_deg(acos(clampf(upper.normalized().dot(fore.normalized()), -1.0, 1.0)))
+		print("BAKE %s %s bend=%.0f hand=%s lsh=%s hips=%s feet=%.3f %.3f span=%.3f" % [
+			"crouch" if crouch else "stand", tag, bend, hand, lsh, hips, lfoot.y, rfoot.y, lfoot.distance_to(rfoot),
+		])
 
-	func _snap_p() -> Array:
-		var out: Array[Vector3] = []
-		out.resize(n)
-		for i in n:
-			out[i] = p[i]
-		return out
-
-	func _reset() -> void:
-		for i in n:
-			q[i] = base_q[i]
-			p[i] = base_p[i]
-			scl[i] = base_s[i]
-		_dirty()
+	func _read_prefix() -> void:
+		for i in src.get_track_count():
+			var path := str(src.track_get_path(i))
+			var colon := path.rfind(":")
+			if colon >= 0:
+				prefix = path.substr(0, colon + 1)
+				return
 
 	func _apply_idle(t: float) -> void:
 		for i in src.get_track_count():
 			var path := str(src.track_get_path(i))
 			var colon := path.rfind(":")
 			var bone := path.substr(colon + 1) if colon >= 0 else path
-			var bi: int = skel.find_bone(bone)
+			var bi := skel.find_bone(bone)
 			if bi < 0:
 				continue
 			var typ := src.track_get_type(i)
@@ -638,35 +828,5 @@ class _Baker:
 			elif typ == Animation.TYPE_SCALE_3D:
 				skel.set_bone_pose_scale(bi, src.scale_track_interpolate(i, t))
 
-	func _glob(i: int) -> Transform3D:
-		if i < 0:
-			return Transform3D.IDENTITY
-		if seen[i] == gen:
-			return cache[i]
-		var local := Transform3D(Basis(q[i]).scaled(scl[i]), p[i])
-		var g := local
-		if par[i] >= 0:
-			g = _glob(par[i]) * local
-		cache[i] = g
-		seen[i] = gen
-		return g
-
-	func _dirty() -> void:
-		gen += 1
-
-	func _b(bone_name: String) -> int:
+	func _bone(bone_name: String) -> int:
 		return int(id.get(bone_name, -1))
-
-	func _curve(s: float, keys: Array) -> float:
-		if s <= float(keys[0][0]):
-			return float(keys[0][1])
-		for i in range(1, keys.size()):
-			var a: Array = keys[i - 1]
-			var b: Array = keys[i]
-			var b_s := float(b[0])
-			if s <= b_s or i == keys.size() - 1:
-				var a_s := float(a[0])
-				var u := clampf((s - a_s) / maxf(b_s - a_s, 0.0001), 0.0, 1.0)
-				u = u * u * (3.0 - 2.0 * u)
-				return lerpf(float(a[1]), float(b[1]), u)
-		return float(keys[keys.size() - 1][1])
