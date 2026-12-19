@@ -30,6 +30,11 @@ var paused := false
 var both_down := false
 ## World-space xz added to each ankle while a stance is active. Zero in a walk.
 var plant_nudge: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Skeleton-local xz added after the root strip. The throw shifts the pelvis
+## over the back foot, then forward onto the front foot. Zero in a walk.
+var pelvis_nudge := Vector3.ZERO
+## Set by the throw for one frame. FootIK prints the planted result, then clears it.
+var pose_audit := ""
 var _flat_basis: Array[Basis] = []
 
 
@@ -89,6 +94,26 @@ func _process_modification_with_delta(delta: float) -> void:
 			continue
 		_plant(skel, side, ankle[side])
 	_record(skel)
+	if pose_audit != "":
+		var deck := skel.global_position.y
+		var r_arm := skel.find_bone("mixamorig_RightArm")
+		var r_hand := skel.find_bone("mixamorig_RightHand")
+		var r_knee := _world(skel, _bi[6 + 1]).origin
+		var l_knee := _world(skel, _bi[6]).origin
+		var hand_y := 0.0
+		var sh_y := 0.0
+		if r_arm >= 0 and r_hand >= 0:
+			sh_y = _world(skel, r_arm).origin.y - deck
+			hand_y = _world(skel, r_hand).origin.y - deck
+		var hip := _world(skel, _hips).origin
+		var fwd := skel.global_transform.basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length_squared() > 1e-6 else Vector3(0, 0, -1)
+		print("PLANTED %s knee_r=%.3f knee_l=%.3f hand=%.3f sh=%.3f hip_fwd=%.3f sole=%.3f %.3f" % [
+			pose_audit, r_knee.y - deck, l_knee.y - deck, hand_y, sh_y,
+			(hip - skel.global_position).dot(fwd), sole_gap[0], sole_gap[1],
+		])
+		pose_audit = ""
 
 
 func _bind(skel: Skeleton3D) -> void:
@@ -107,8 +132,8 @@ func _strip_root(skel: Skeleton3D) -> void:
 		return
 	var pose := skel.get_bone_pose(_hips)
 	var rest := skel.get_bone_rest(_hips)
-	pose.origin.x = rest.origin.x
-	pose.origin.z = rest.origin.z
+	pose.origin.x = rest.origin.x + pelvis_nudge.x
+	pose.origin.z = rest.origin.z + pelvis_nudge.z
 	skel.set_bone_pose(_hips, pose)
 
 

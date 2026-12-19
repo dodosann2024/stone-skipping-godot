@@ -87,7 +87,10 @@ func _pebble(skel: Skeleton3D) -> void:
 func _process(_delta: float) -> void:
 	if pebble == null or arm == null or skel == null:
 		return
-	var showing: bool = arm.armed or (arm.playing and arm.phase < 0.58)
+	# A held still at the release frame still shows the stone. A live throw
+	# hides it at 0.58, the same moment the physics stone is spawned.
+	var cut := 0.60 if arm.hold else 0.58
+	var showing: bool = arm.armed or (arm.playing and arm.phase < cut)
 	if showing:
 		arm.place_pebble(skel, pebble)
 	else:
