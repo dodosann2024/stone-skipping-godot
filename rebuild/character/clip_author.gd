@@ -35,9 +35,7 @@ static func build(player: AnimationPlayer) -> void:
 		"mixamorig_RightUpLeg": -18.0,
 		"mixamorig_Head": -8.0,
 	}))
-	_add(player, "throw_stand", _throw(idle_anim, false))
-	_add(player, "throw_crouch", _throw(idle_anim, true))
-	print("CLIP_AUTHOR bench_lie lounger_lie throw_stand throw_crouch")
+	print("CLIP_AUTHOR bench_lie lounger_lie")
 
 
 static func _add(player: AnimationPlayer, clip_name: String, anim: Animation) -> void:

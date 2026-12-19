@@ -38,12 +38,17 @@ var pose_audit := ""
 ## 0..1 toe-pivot on the back foot during the throw's release and follow-through.
 ## Walking and the route leave this at 0, so the soles stay flat.
 var heel_lift := 0.0
+## Throw clips already pose the legs. Only a vertical sole correction is applied.
+var clip_ground := false
 var _flat_basis: Array[Basis] = []
 
 
 func _process_modification_with_delta(delta: float) -> void:
 	if paused:
 		_flat_basis.clear()
+		return
+	if clip_ground:
+		_ground_clip()
 		return
 	var skel := get_skeleton()
 	if skel == null or ground == null:
@@ -121,6 +126,78 @@ func _process_modification_with_delta(delta: float) -> void:
 			(hip - skel.global_position).dot(fwd), sole_gap[0], sole_gap[1], heel_lift, toe_dy,
 		])
 		pose_audit = ""
+
+
+func _ground_clip() -> void:
+	var skel := get_skeleton()
+	if skel == null:
+		return
+	_bind(skel)
+	if _bi[0] < 0 or _hips < 0:
+		return
+	if not _ready:
+		_measure_drop(skel)
+		_ready = true
+	skel.force_update_all_bone_transforms()
+	var lowest := 1000.0
+	for side in 2:
+		var ankle: Vector3 = _world(skel, _bi[side]).origin
+		var toe_y := ankle.y
+		if _bi[2 + side] >= 0:
+			toe_y = _world(skel, _bi[2 + side]).origin.y
+		var gy := _clip_gy(ankle)
+		lowest = minf(lowest, minf(ankle.y - outsole_drop, toe_y) - gy)
+	if absf(lowest) > 0.001 and absf(lowest) < 0.2:
+		var hp := skel.get_bone_pose(_hips)
+		hp.origin.y -= lowest / Constants.MODEL_SCALE
+		skel.set_bone_pose(_hips, hp)
+		skel.force_update_all_bone_transforms()
+	weight[0] = 1.0
+	weight[1] = 1.0
+	shin_ratio[0] = 1.0
+	shin_ratio[1] = 1.0
+	skate_m = 0.0
+	for side in 2:
+		var ankle2: Vector3 = _world(skel, _bi[side]).origin
+		var gy2 := _clip_gy(ankle2)
+		var toe_i := _bi[2 + side]
+		var toe_low := toe_i >= 0 and _world(skel, toe_i).origin.y + 0.012 < ankle2.y - outsole_drop
+		if toe_low:
+			sole_gap[side] = _world(skel, toe_i).origin.y - gy2
+		else:
+			sole_gap[side] = (ankle2.y - outsole_drop) - gy2
+	if pose_audit == "":
+		return
+	var deck := skel.global_position.y
+	var r_arm := skel.find_bone("mixamorig_RightArm")
+	var r_hand := skel.find_bone("mixamorig_RightHand")
+	var hand_y := 0.0
+	var sh_y := 0.0
+	if r_arm >= 0 and r_hand >= 0:
+		sh_y = _world(skel, r_arm).origin.y - deck
+		hand_y = _world(skel, r_hand).origin.y - deck
+	var hip := _world(skel, _hips).origin
+	var fwd := skel.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length_squared() > 1e-6 else Vector3(0, 0, -1)
+	var toe_dy := 0.0
+	if _bi[3] >= 0:
+		toe_dy = _world(skel, _bi[3]).origin.y - _world(skel, _bi[1]).origin.y
+	print("PLANTED %s knee_r=%.3f knee_l=%.3f hand=%.3f sh=%.3f hip_fwd=%.3f sole=%.3f %.3f heel=%.2f toe_dy=%.3f" % [
+		pose_audit,
+		_world(skel, _bi[7]).origin.y - deck, _world(skel, _bi[6]).origin.y - deck,
+		hand_y, sh_y, (hip - skel.global_position).dot(fwd),
+		sole_gap[0], sole_gap[1], heel_lift, toe_dy,
+	])
+	pose_audit = ""
+
+
+func _clip_gy(ankle: Vector3) -> float:
+	if contact_y != 0.0:
+		return contact_y
+	if ground == null:
+		return ankle.y - outsole_drop
+	return ground.height(ankle.x, ankle.z)
 
 
 func _bind(skel: Skeleton3D) -> void:
