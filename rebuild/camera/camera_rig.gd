@@ -82,10 +82,10 @@ func _process(delta: float) -> void:
 		yaw = lerp_angle(yaw, player.face_yaw + 2.15, 1.0 - exp(-delta * 8.0))
 		_throw_w = 0.0
 	elif _sea_eye():
-		# Slight three-quarter from the open side of the tee. The lantern sits
-		# on +X, so the eye stays on -X and does not look through it.
+		# Same right-rear azimuth as the throw eye, so the blend does not
+		# swing across his left shoulder. About 29° off dead behind.
 		want = 5.05
-		yaw = lerp_angle(yaw, player.face_yaw - 0.36, 1.0 - exp(-delta * 3.4))
+		yaw = lerp_angle(yaw, player.face_yaw + 0.56, 1.0 - exp(-delta * 3.4))
 	elif framing == "seat" or framing == "lie":
 		# Open side of the bench, never through the backrest. 3–4 m, 35° down.
 		var goal := 4.0 if framing == "lie" else (2.5 if tight else 3.6)
@@ -233,20 +233,18 @@ func _sea_eye() -> bool:
 
 
 func _throw_frame(chest: Vector3) -> Array:
-	# Rear-right 3/4, over the throwing shoulder. Close enough that the sidearm
-	# reads, and offset so the boy sits left of centre with the skip lane open
-	# ahead of his right hand, clear of the right-hand rail.
+	# True right-rear 3/4, over the throwing arm. v63 built "right" as
+	# Vector3(fwd.z, 0, -fwd.x). Facing the sea (yaw 0, forward -Z) that is -X,
+	# the boy's left: the model is yawed 180°, so the mixamo right arm is +X.
+	# That eye looked past the left shoulder and the release sat behind the vest.
 	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
-	# Character right. Facing -Z, that is -X, the throwing side.
-	var right := Vector3(fwd.z, 0.0, -fwd.x)
-	var ang := deg_to_rad(34.0)
-	var dist := 3.05
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	var ang := deg_to_rad(32.0)
 	var back := -fwd * cos(ang) + right * sin(ang)
-	var pos := chest + back * dist + Vector3(0.0, 0.55, 0.0)
-	# Look just past the boy, a little to his throwing side, so he sits left of
-	# centre and the skip lane stays in the frame. A far look point slides him
-	# out of the narrow portrait view.
-	var look := chest + fwd * 1.35 - right * 1.15 + Vector3(0.0, -0.22, 0.0)
+	var pos := chest + back * 2.98 + Vector3(0.0, 0.52, 0.0)
+	# Look a little to his open side so the chest lands near 38% of the
+	# portrait width and the extended arm stays left of the right rail.
+	var look := chest - right * 0.62 + fwd * 1.40 + Vector3(0.0, -0.28, 0.0)
 	look = _clamp_view_pitch(pos, look)
 	return [pos, look]
 

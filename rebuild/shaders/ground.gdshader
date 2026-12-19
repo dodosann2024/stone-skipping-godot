@@ -6,6 +6,7 @@ uniform float game_time = 0.0;
 uniform float night_k = 0.0;
 uniform float cheap = 1.0;
 uniform sampler2D wood_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 lantern_pos = vec3(1.32, 1.88, -28.0);
 varying vec3 wpos;
 varying float lit_gain;
 
@@ -136,7 +137,13 @@ void fragment() {
 		}
 		rough = mix(0.94, 0.32, clamp(wet, 0.0, 1.0));
 	}
-	c = mix(c, vec3(0.09, 0.14, 0.16), night_k);
+	vec3 day_c = c;
+	if (wood) {
+		// Keep the boards brown at night. A full blue crush turned the lamp into mud.
+		c = mix(day_c, day_c * vec3(0.16, 0.20, 0.30), night_k);
+	} else {
+		c = mix(day_c, vec3(0.09, 0.14, 0.16), night_k);
+	}
 	if (!wood) {
 		// A soft slope change so the grass reads as a surface, not a painted sheet.
 		float bu = vnoise(p * 3.4) - 0.5;
@@ -145,7 +152,14 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;
-	EMISSION = vec3(0.08, 0.12, 0.14) * night_k;
+	vec3 emis = vec3(0.08, 0.12, 0.14) * night_k;
+	if (wood) {
+		float ld = length(wpos - lantern_pos);
+		// Warm pool on the planks, strongest at the post and still readable at the tee.
+		float pool = exp(-ld * ld / 9.0) * night_k;
+		emis = vec3(0.018, 0.032, 0.055) * night_k + vec3(0.82, 0.40, 0.09) * pool * 0.70;
+	}
+	EMISSION = emis;
 }
 
 void light() {

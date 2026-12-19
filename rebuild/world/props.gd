@@ -1018,7 +1018,7 @@ func _lantern(at: Vector3) -> void:
 	lamp.position = Vector3(0.0, 1.08, 0.0)
 	lamp.light_color = Color(1.0, 0.66, 0.30)
 	lamp.light_energy = 0.0
-	lamp.omni_range = 4.8
+	lamp.omni_range = 6.6
 	lamp.shadow_enabled = false
 	root.add_child(lamp)
 	add_child(root)
@@ -1215,7 +1215,7 @@ func apply_night(on: bool) -> void:
 		var lamp := item.get_node_or_null("Lamp") as OmniLight3D
 		if lamp != null:
 			var pier := str(item.name) == "Lantern"
-			lamp.light_energy = (1.25 if pier else 0.8) if on else 0.0
+			lamp.light_energy = (1.85 if pier else 0.8) if on else 0.0
 		var fire := item.get_node_or_null("FireLight") as OmniLight3D
 		if fire != null:
 			fire.light_energy = 1.3 if on else 0.5

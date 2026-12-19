@@ -17,6 +17,8 @@ func _ready() -> void:
 	var planks := load("res://assets/tex/planks.jpg")
 	if planks != null:
 		mat.set_shader_parameter("wood_tex", planks)
+	var ends := IslandData.dock_ends()
+	mat.set_shader_parameter("lantern_pos", Vector3(1.32, Constants.DECK_Y + 1.08, ends.y + 4.6))
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
