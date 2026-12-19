@@ -75,10 +75,11 @@ func _process(delta: float) -> void:
 		want = 4.6
 		yaw = lerp_angle(yaw, player.face_yaw + PI, 1.0 - exp(-delta * 5.0))
 	elif framing == "side":
-		# Close three-quarter, level enough to read the stance. The throw
-		# blend must not keep looking out to sea or the boy leaves the frame.
-		want = 3.5
-		yaw = lerp_angle(yaw, player.face_yaw + PI * 0.5, 1.0 - exp(-delta * 8.0))
+		# Front-right three-quarter. Wide enough for the backswing and both feet.
+		# The throw blend must not keep looking out to sea or the boy leaves the frame.
+		want = 4.2
+		# Front-right three-quarter, so a backswing reads in profile instead of pointing at the lens.
+		yaw = lerp_angle(yaw, player.face_yaw + 2.15, 1.0 - exp(-delta * 8.0))
 		_throw_w = 0.0
 	elif _sea_eye():
 		# Slight three-quarter from the open side of the tee. The lantern sits
@@ -124,18 +125,18 @@ func _process(delta: float) -> void:
 	if not looking:
 		var pitch_goal := deg_to_rad(40.0) if hold_pitch else Constants.CAM_PITCH
 		if framing == "side":
-			pitch_goal = deg_to_rad(18.0)
+			pitch_goal = deg_to_rad(16.0)
 		elif sea_eye:
 			# Behind the boy, nearly level. Walking stays inside 30–40°.
 			pitch_goal = deg_to_rad(8.0)
 		pitch = lerpf(pitch, pitch_goal, 1.0 - exp(-delta * 2.8))
 	if framing == "side":
-		pitch = clampf(pitch, deg_to_rad(12.0), deg_to_rad(24.0))
+		pitch = clampf(pitch, deg_to_rad(12.0), deg_to_rad(22.0))
 	elif sea_eye:
 		pitch = clampf(pitch, deg_to_rad(5.0), deg_to_rad(12.0))
 	else:
 		pitch = clampf(pitch, deg_to_rad(30.0), deg_to_rad(40.0))
-	var fov_goal := 56.0 if sea_eye else 48.0
+	var fov_goal := 56.0 if sea_eye else (52.0 if framing == "side" else 48.0)
 	cam.fov = lerpf(cam.fov, fov_goal, 1.0 - exp(-delta * 5.0))
 	var chest := _chest()
 	var arm := _arm_dir()
@@ -159,6 +160,9 @@ func _process(delta: float) -> void:
 	if ahead:
 		pos = _frame_path(chest, pos)
 	var look := chest
+	if framing == "side":
+		# Aim at the hips so the deck and both sandals stay in the still.
+		look.y -= 0.28
 	if ahead:
 		look = _path_look(chest)
 	elif framing == "lie":

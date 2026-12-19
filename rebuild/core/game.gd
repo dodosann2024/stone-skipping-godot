@@ -428,12 +428,19 @@ func _gallery() -> void:
 	player.boy.arm.crouch = cmd.begins_with("crouch")
 	player.boy.arm.playing = true
 	player.boy.arm.hold = true
+	if player.boy.ik != null:
+		player.boy.ik.paused = false
+		player.boy.ik.both_down = true
+		player.boy.ik.contact_y = Constants.DECK_Y
+	if hud != null:
+		hud.dismiss_hints()
 	var key := cmd
 	var mark := cmd.rfind("_")
 	if mark >= 0:
 		key = cmd.substr(mark + 1)
-	var phase_at := {"ready": 0.04, "windup": 0.30, "whip": 0.50, "release": 0.58, "follow": 0.86}
-	player.boy.arm.phase = float(phase_at.get(key, 0.04))
+	# Stills land on the four poses: deep load, the lagging whip, release, follow.
+	var phase_at := {"ready": 0.0, "windup": 0.40, "whip": 0.50, "release": 0.58, "follow": 0.82}
+	player.boy.arm.phase = float(phase_at.get(key, 0.0))
 	if rig == null:
 		return
 	if eye == "side":
