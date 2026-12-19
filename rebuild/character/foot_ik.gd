@@ -35,6 +35,9 @@ var plant_nudge: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var pelvis_nudge := Vector3.ZERO
 ## Set by the throw for one frame. FootIK prints the planted result, then clears it.
 var pose_audit := ""
+## 0..1 toe-pivot on the back foot during the throw's release and follow-through.
+## Walking and the route leave this at 0, so the soles stay flat.
+var heel_lift := 0.0
 var _flat_basis: Array[Basis] = []
 
 
@@ -109,9 +112,13 @@ func _process_modification_with_delta(delta: float) -> void:
 		var fwd := skel.global_transform.basis.z
 		fwd.y = 0.0
 		fwd = fwd.normalized() if fwd.length_squared() > 1e-6 else Vector3(0, 0, -1)
-		print("PLANTED %s knee_r=%.3f knee_l=%.3f hand=%.3f sh=%.3f hip_fwd=%.3f sole=%.3f %.3f" % [
+		var toe_i := _bi[2 + 1]
+		var toe_dy := 0.0
+		if toe_i >= 0:
+			toe_dy = _world(skel, toe_i).origin.y - _world(skel, _bi[1]).origin.y
+		print("PLANTED %s knee_r=%.3f knee_l=%.3f hand=%.3f sh=%.3f hip_fwd=%.3f sole=%.3f %.3f heel=%.2f toe_dy=%.3f" % [
 			pose_audit, r_knee.y - deck, l_knee.y - deck, hand_y, sh_y,
-			(hip - skel.global_position).dot(fwd), sole_gap[0], sole_gap[1],
+			(hip - skel.global_position).dot(fwd), sole_gap[0], sole_gap[1], heel_lift, toe_dy,
 		])
 		pose_audit = ""
 
@@ -177,9 +184,15 @@ func _plant(skel: Skeleton3D, side: int, ankle: Vector3) -> void:
 		yt = yh
 		gy = _surface_y(yh, yt, contact_y if contact_y != 0.0 else ankle.y)
 		planted = Vector3(xz.x, gy + outsole_drop, xz.y)
+	var lifting := side == 1 and heel_lift > 0.03 and both_down
+	var lift_ang := deg_to_rad(34.0) * clampf(heel_lift, 0.0, 1.0)
 	var goal := Vector3(xz.x, ankle.y + (planted.y - ankle.y) * weight[side], xz.y)
+	if lifting:
+		# The ankle comes up as the foot rolls onto the toe. The toe is seated after the pitch.
+		goal.y += sin(lift_ang) * 0.045
+		goal -= fwd * (1.0 - cos(lift_ang)) * 0.02
 	var short := ankle.y - planted.y
-	if short > 0.004 and short < 0.05 and weight[side] > 0.9 and _hips >= 0:
+	if not lifting and short > 0.004 and short < 0.05 and weight[side] > 0.9 and _hips >= 0:
 		var hp := skel.get_bone_pose(_hips)
 		hp.origin.y -= minf(short, 0.03) / Constants.MODEL_SCALE
 		skel.set_bone_pose(_hips, hp)
@@ -192,11 +205,16 @@ func _plant(skel: Skeleton3D, side: int, ankle: Vector3) -> void:
 	if before > 0.02 and absf(after / before - 1.0) > 0.02:
 		if both_down:
 			_orient_foot(skel, foot_i, n, weight[side], side)
+			if lifting:
+				_pivot_heel(skel, foot_i, lift_ang)
 		return
 	_orient_foot(skel, foot_i, n, weight[side], side)
+	if lifting:
+		_pivot_heel(skel, foot_i, lift_ang)
+		_seat_toe(skel, side, foot_i, up_i, knee_i, goal, fwd, gy, lift_ang)
 	var now := _world(skel, foot_i).origin
 	var err := planted.y - now.y
-	if absf(err) > 0.001 and absf(err) < 0.04:
+	if not lifting and absf(err) > 0.001 and absf(err) < 0.04:
 		var again := now
 		again.y += err
 		_solve_leg(skel, up_i, knee_i, foot_i, again, fwd)
@@ -206,7 +224,12 @@ func _plant(skel: Skeleton3D, side: int, ankle: Vector3) -> void:
 		skate_m = maxf(skate_m, Vector2(now.x, now.z).distance_to(_lock[side]))
 	_prev[side] = Vector2(now.x, now.z)
 	sole_gap[side] = (now.y - outsole_drop) - gy
-	if sole_gap[side] > 0.006 and weight[side] > 0.9 and _hips >= 0:
+	if lifting:
+		# The ankle is supposed to leave the deck. Do not pull the hips down onto it.
+		var toe_i := _bi[2 + side]
+		if toe_i >= 0:
+			sole_gap[side] = _world(skel, toe_i).origin.y - gy
+	elif sole_gap[side] > 0.006 and weight[side] > 0.9 and _hips >= 0:
 		var hp := skel.get_bone_pose(_hips)
 		hp.origin.y -= minf(sole_gap[side], 0.025) / Constants.MODEL_SCALE
 		skel.set_bone_pose(_hips, hp)
@@ -281,12 +304,52 @@ func _aim(skel: Skeleton3D, parent_i: int, child_i: int, world_target: Vector3) 
 
 
 func _orient_foot(skel: Skeleton3D, foot_i: int, normal: Vector3, amount: float, side: int) -> void:
-	if both_down and _flat_basis.size() == 2:
+	if both_down and _flat_basis.size() == 2 and not (side == 1 and heel_lift > 0.03):
 		var flat := skel.get_bone_global_pose(foot_i)
 		flat.basis = _flat_basis[side]
 		skel.set_bone_global_pose(foot_i, flat)
 		return
 	_tilt_foot(skel, foot_i, normal, amount)
+
+
+func _pivot_heel(skel: Skeleton3D, foot_i: int, ang: float) -> void:
+	var toe_i := _bi[3]
+	var before := 0.0
+	if toe_i >= 0:
+		before = _world(skel, toe_i).origin.y
+	_pitch_foot(skel, foot_i, ang)
+	if toe_i < 0:
+		return
+	# Keep the sign that drops the toe. The stand and the crouch do not share a rest pitch.
+	if _world(skel, toe_i).origin.y > before - 0.004:
+		_pitch_foot(skel, foot_i, -2.0 * ang)
+
+
+func _pitch_foot(skel: Skeleton3D, foot_i: int, ang: float) -> void:
+	var pose := skel.get_bone_global_pose(foot_i)
+	var fwd := (skel.global_transform.basis.inverse() * (-skel.global_transform.basis.z)).normalized()
+	fwd.y = 0.0
+	if fwd.length_squared() < 1e-6:
+		return
+	fwd = fwd.normalized()
+	var axis := Vector3.UP.cross(fwd).normalized()
+	pose.basis = (Basis(axis, ang) * pose.basis).orthonormalized()
+	skel.set_bone_global_pose(foot_i, pose)
+
+
+func _seat_toe(skel: Skeleton3D, side: int, foot_i: int, up_i: int, knee_i: int, goal: Vector3, fwd: Vector3, gy: float, ang: float) -> void:
+	var toe_i := _bi[2 + side]
+	if toe_i < 0:
+		return
+	for _i in 3:
+		var err := _world(skel, toe_i).origin.y - gy
+		if absf(err) < 0.006:
+			return
+		if absf(err) > 0.20:
+			return
+		goal.y -= err
+		_solve_leg(skel, up_i, knee_i, foot_i, goal, fwd)
+		_pivot_heel(skel, foot_i, ang)
 
 
 func _tilt_foot(skel: Skeleton3D, foot_i: int, normal: Vector3, amount: float) -> void:
