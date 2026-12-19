@@ -845,7 +845,8 @@ func _tufts(shore_z: float) -> void:
 func _pier_rail(ends: Vector2) -> void:
 	# The wide tee is open. Posts begin where the narrow walkway starts,
 	# just outside the 1.15 m plank edge.
-	var z := ends.y + 3.7
+	# Posts start after the tee-to-walkway taper, still outside the 1.15 m plank.
+	var z := ends.y + 3.4 + 6.0
 	while z < ends.x - 0.4:
 		for side in [-1.0, 1.0]:
 			var p := Vector3(side * 1.22, Constants.DECK_Y, z)
@@ -1534,7 +1535,9 @@ func _on_walk_planks(x: float, z: float) -> bool:
 	var ends := IslandData.dock_ends()
 	var main := absf(x) <= 1.25 and z >= ends.y - 0.3 and z <= ends.x + 0.5
 	var tee := absf(x) <= 3.2 and z >= ends.y - 0.45 and z <= ends.y + 3.6
-	return main or tee
+	var seam := ends.y + 3.4
+	var taper := z >= seam - 0.05 and z <= seam + 5.9 and absf(x) <= 2.75
+	return main or tee or taper
 
 
 func _pier_audit() -> void:

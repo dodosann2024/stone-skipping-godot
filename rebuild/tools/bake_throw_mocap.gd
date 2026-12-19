@@ -1,5 +1,5 @@
 extends SceneTree
-## Bake CMU 124_13 retarget clips to res://character/throw_mocap.res
+## Bake CMU 124_02 retarget clips to res://character/throw_mocap.res
 
 
 func _init() -> void:

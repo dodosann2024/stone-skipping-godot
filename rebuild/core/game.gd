@@ -71,7 +71,7 @@ func _ready() -> void:
 		player.route = true
 	if q.contains("occ=0"):
 		fader.enabled = false
-	if q.contains("shot=") or OS.get_environment("R42_ROUTE") == "1" or OS.get_environment("R42_SHOT") == "1" or DisplayServer.get_name() == "headless":
+	if q.contains("shot=") or q.contains("route=1") or q.contains("debug=1") or OS.get_environment("R42_ROUTE") == "1" or OS.get_environment("R42_SHOT") == "1" or DisplayServer.get_name() == "headless":
 		_begin()
 		if q.contains("shot="):
 			_pose_shot()
@@ -1508,7 +1508,7 @@ func _pose_shot() -> void:
 	rig.cam.fov = 48.0
 	var cam: Camera3D = rig.cam
 	var tee := Vector3(0.0, Constants.DECK_Y, ends.y + 1.3)
-	if name == "v63cap" or name == "v64cap" or name == "v65cap" or name == "v66cap" or name == "v67cap" or name == "v68cap":
+	if name == "v63cap" or name == "v64cap" or name == "v65cap" or name == "v66cap" or name == "v67cap" or name == "v68cap" or name == "v69cap":
 		var ver := "v63"
 		if name == "v64cap":
 			ver = "v64"
@@ -1520,6 +1520,8 @@ func _pose_shot() -> void:
 			ver = "v67"
 		elif name == "v68cap":
 			ver = "v68"
+		elif name == "v69cap":
+			ver = "v69"
 		await _v63_capture(tee, ver)
 		print("V63_CAP done")
 		get_tree().quit()
@@ -1828,7 +1830,7 @@ func _v63_capture(tee: Vector3, ver: String = "v63") -> void:
 	await _v63_size(390, 844)
 	if hud != null:
 		hud.dismiss_hints()
-	if ver == "v68" and OS.get_environment("V68_AUDIT_ONLY") == "1":
+	if (ver == "v68" or ver == "v69") and OS.get_environment("V68_AUDIT_ONLY") == "1":
 		await _v68_audits(out)
 		print("V63_CAP done")
 		get_tree().quit()
@@ -1854,9 +1856,9 @@ func _v63_capture(tee: Vector3, ver: String = "v63") -> void:
 			if OS.get_environment("V63_FAST") == "1" and stance == "crouch" and tag == "follow":
 				return
 	print("V63_POSES saved")
-	if ver == "v68":
+	if ver == "v68" or ver == "v69":
 		await _v68_audits(out)
-	if ver == "v64" or ver == "v65" or ver == "v66" or ver == "v67" or ver == "v68":
+	if ver == "v64" or ver == "v65" or ver == "v66" or ver == "v67" or ver == "v68" or ver == "v69":
 		await _v64_night(out, tee)
 	await _v63_gameplay(out, tee)
 
@@ -2049,7 +2051,7 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 	await _v63_save(out, "14d_stick_land.png")
 	# Live crouch throw. Follow-through, a skip, then the result pill.
 	# A fresh record, so the still shows the three-line pill.
-	if out.ends_with("/v65") or out.ends_with("/v66") or out.ends_with("/v67") or out.ends_with("/v68"):
+	if out.ends_with("/v65") or out.ends_with("/v66") or out.ends_with("/v67") or out.ends_with("/v68") or out.ends_with("/v69"):
 		_best_skips = 0
 		_best_dist = 0.0
 		if hud != null and hud.record != null:
@@ -2077,7 +2079,7 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 			chain_at = 4
 		elif out.ends_with("/v66"):
 			chain_at = 5
-		elif out.ends_with("/v67") or out.ends_with("/v68"):
+		elif out.ends_with("/v67") or out.ends_with("/v68") or out.ends_with("/v69"):
 			chain_at = 4
 		if not saw_chain and flying and _stone.skips >= chain_at:
 			var scr := rig.cam.unproject_position(_stone.global_position)
@@ -2090,9 +2092,9 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 			# v66 waits until the stone is inside the portrait. A later skip
 			# is still a fair chain still if the pan needed another beat.
 			var framed := xf > 0.36 and xf < 0.80 and yf > 0.16 and yf < 0.64
-			if out.ends_with("/v67") or out.ends_with("/v68"):
+			if out.ends_with("/v67") or out.ends_with("/v68") or out.ends_with("/v69"):
 				framed = xf > 0.40 and xf < 0.92 and yf > 0.18 and yf < 0.70 and bx >= 0.09 and bx < 0.20
-			if (out.ends_with("/v67") or out.ends_with("/v68")) and not framed:
+			if (out.ends_with("/v67") or out.ends_with("/v68") or out.ends_with("/v69")) and not framed:
 				pass
 			elif out.ends_with("/v66") and not framed and _stone.skips < 7:
 				pass
@@ -2100,10 +2102,10 @@ func _v63_gameplay(out: String, tee: Vector3) -> void:
 				saw_chain = true
 				await _v63_save(out, "16_chain.png")
 		if _banner_result:
-			if (out.ends_with("/v67") or out.ends_with("/v68")) and not saw_chain:
+			if (out.ends_with("/v67") or out.ends_with("/v68") or out.ends_with("/v69")) and not saw_chain:
 				saw_chain = true
 				await _v63_save(out, "16_chain.png")
-			if out.ends_with("/v66") or out.ends_with("/v67") or out.ends_with("/v68"):
+			if out.ends_with("/v66") or out.ends_with("/v67") or out.ends_with("/v68") or out.ends_with("/v69"):
 				for _w in 120:
 					await get_tree().process_frame
 					if rig.pan_home():

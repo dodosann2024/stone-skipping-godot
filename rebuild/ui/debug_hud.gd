@@ -88,7 +88,7 @@ func note(delta: float, walking: bool) -> void:
 	if phys > 8.0 or proc > 420.0:
 		print("SPIKE frame_ms=%.2f proc_ms=%.2f phys_ms=%.2f" % [ms, proc, phys])
 	_log_n += 1
-	if _log_n == 8 or _log_n % 45 == 0:
+	if _log_n == 2 or _log_n == 8 or _log_n % 45 == 0:
 		var p50 := _sorted_pct(all_ms, 0.50)
 		var ap95 := _sorted_pct(all_ms, 0.95)
 		print("PROFILE frame_ms=%.2f p50=%.2f p95=%.2f max=%.2f proc_ms=%.2f phys_ms=%.2f peak_proc=%.2f peak_phys=%.2f vis_dc=%d vis_prim=%d sh_dc=%d sh_prim=%d" % [ms, p50, ap95, peak, proc, phys, _peak_proc, _peak_phys, vis_dc, vis_pr, sh_dc, sh_pr])

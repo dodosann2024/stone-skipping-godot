@@ -1,23 +1,26 @@
 extends RefCounted
-## Retarget CMU 124_13 onto the mixamorig boy.
+## Retarget CMU 124_02 onto the mixamorig boy.
 ## World-space rest-pose quaternion retarget. No hand-guessed throw Eulers.
 ## The baked clips play from AnimationPlayer. Nothing here solves the arm.
+## 124_02 is a baseball pitch. The bake keeps the post-kick coil, stride and
+## hip whip, then drops the arm slot to a low sidearm.
 
 const DUR := 1.40
 const RELEASE := 0.58
 const FPS := 60.0
 const READY_LEN := 2.40
-const BVH_PATH := "res://assets/mocap/124_13.bvh"
+const BVH_PATH := "res://assets/mocap/124_02.bvh"
 const BAKED_PATH := "res://character/throw_mocap.res"
 
-## Source frames on the 120 fps clip. Peak right-wrist speed is frame 275.
-## Frame 256 is the low coil: right hand back beside the hip, feet open.
-## Frame 232 still has the hand up by the head, which reads as a pitcher's set.
-const FRAME_READY := 256
-const FRAME_PEAK := 275
-const FRAME_FOLLOW := 330
-const FRAME_IDLE_A := 250
-const FRAME_IDLE_B := 260
+## Source frames on the 120 fps clip, after the leg-kick.
+## Frame 388: left foot is down, right hand is still back, shoulders opening.
+## Frame 407 is peak wrist speed. Frame 410 is the forward seaward extension.
+## Phase 0.58 sits on frame 410. Follow 446 is the cross-body finish.
+const FRAME_READY := 388
+const FRAME_PEAK := 410
+const FRAME_FOLLOW := 446
+const FRAME_IDLE_A := 384
+const FRAME_IDLE_B := 392
 
 const MAP := {
 	"Hips": "mixamorig_Hips",
@@ -62,7 +65,7 @@ static func build(player: AnimationPlayer, skel: Skeleton3D) -> void:
 		if not baked.has_animation(clip_name):
 			continue
 		_put(lib, clip_name, baked.get_animation(clip_name))
-	print("THROW_CLIPS throw_crouch throw_crouch_ready throw_stand throw_stand_ready release=%.2f mocap=124_13 peak=%d" % [RELEASE, FRAME_PEAK])
+	print("THROW_CLIPS throw_crouch throw_crouch_ready throw_stand throw_stand_ready release=%.2f mocap=124_02 peak=%d" % [RELEASE, FRAME_PEAK])
 
 
 static func bake_library(player: AnimationPlayer, skel: Skeleton3D) -> AnimationLibrary:
@@ -350,6 +353,7 @@ class _Baker:
 			for i in n:
 				skel.set_bone_pose_rotation(i, q_follow[i].slerp(skel.get_bone_pose_rotation(i), u3))
 				skel.set_bone_pose_position(i, p_follow[i].lerp(skel.get_bone_pose_position(i), u3))
+			return
 
 	func _pose_frame_f(frame: float, crouch: bool) -> void:
 		var f0 := int(floor(frame))
@@ -413,6 +417,8 @@ class _Baker:
 			_crouch()
 		skel.force_update_all_bone_transforms()
 		_sideways()
+		skel.force_update_all_bone_transforms()
+		_sidearm_slot(crouch, frame)
 		skel.force_update_all_bone_transforms()
 
 	func yaw_q() -> Quaternion:
@@ -568,11 +574,118 @@ class _Baker:
 		yaw = Basis(Vector3.UP, ang)
 		print("MOCAP_YAW deg=%.2f ready_lsh=%s" % [rad_to_deg(ang), src_p[int(bvh.index["LeftArm"])] - src_p[hips]])
 
+	func _sidearm_slot(crouch: bool, frame: int) -> void:
+		# Keep the 124_02 coil, stride, hip whip and elbow. Lay the throwing
+		# arm into a horizontal waist slot. Do not swing it down beside the thigh.
+		var lean := 26.0 if crouch else 28.0
+		_lean_throw_side(lean)
+		_drop_throw_shoulder(8.0 if crouch else 8.0)
+		var hips_y := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin.y
+		var waist := hips_y + (0.04 if crouch else 0.06)
+		_level_arm("mixamorig_RightArm", "mixamorig_RightHand", waist)
+		# Ready keeps the left arm aimed seaward. Through the whip it drops
+		# as the counterweight instead of staying up like a pitcher's glove.
+		var lsh_y := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin.y
+		var pull := smoothstep(float(FRAME_READY), float(FRAME_PEAK), float(frame))
+		_level_arm("mixamorig_LeftArm", "mixamorig_LeftHand", lerpf(lsh_y, hips_y + 0.16, pull))
+
+	func _drop_throw_shoulder(deg: float) -> void:
+		var sh := _bone("mixamorig_RightShoulder")
+		var arm := _bone("mixamorig_RightArm")
+		var hand := _bone("mixamorig_RightHand")
+		if sh < 0 or arm < 0 or hand < 0:
+			return
+		skel.force_update_all_bone_transforms()
+		var shp := skel.get_bone_global_pose(sh).origin
+		var hp := skel.get_bone_global_pose(hand).origin
+		var limb := hp - shp
+		var horiz := Vector3(limb.x, 0.0, limb.z)
+		if horiz.length_squared() < 1e-5:
+			return
+		var axis := horiz.normalized().cross(Vector3.UP)
+		if axis.length_squared() < 1e-6:
+			return
+		axis = axis.normalized()
+		var probe := Quaternion(axis, deg_to_rad(deg)) * limb
+		if probe.y > limb.y:
+			axis = -axis
+		_rotate_world_axis(sh, axis, deg)
+		skel.force_update_all_bone_transforms()
+
+	func _lean_throw_side(deg: float) -> void:
+		var spine := _bone("mixamorig_Spine")
+		var lsh := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin
+		var rsh := skel.get_bone_global_pose(_bone("mixamorig_RightArm")).origin
+		var hips := skel.get_bone_global_pose(_bone("mixamorig_Hips")).origin
+		var chest := (lsh + rsh) * 0.5
+		var up := chest - hips
+		var right := rsh - lsh
+		right.y = 0.0
+		if spine < 0 or up.length_squared() < 1e-6 or right.length_squared() < 1e-6:
+			return
+		# Axis along the throw-side lean: rotating up toward the right shoulder.
+		var axis := up.normalized().cross(right.normalized())
+		if axis.length_squared() < 1e-6:
+			return
+		axis = axis.normalized()
+		var leaned := Quaternion(axis, deg_to_rad(deg)) * up
+		if (leaned - up).dot(right) < 0.0:
+			axis = -axis
+		_rotate_world_axis(spine, axis, deg)
+		skel.force_update_all_bone_transforms()
+
+	func _level_arm(arm_name: String, hand_name: String, target_y: float) -> void:
+		var arm_i := _bone(arm_name)
+		var hand_i := _bone(hand_name)
+		if arm_i < 0 or hand_i < 0:
+			return
+		# A bent elbow means the shoulder-to-hand pitch is not the upper-arm pitch.
+		# Re-measure after each swing so a raised forearm still comes down.
+		for _pass in 8:
+			skel.force_update_all_bone_transforms()
+			var shp := skel.get_bone_global_pose(arm_i).origin
+			var hp := skel.get_bone_global_pose(hand_i).origin
+			if absf(hp.y - target_y) <= 0.008:
+				return
+			var limb := hp - shp
+			var horiz := Vector3(limb.x, 0.0, limb.z)
+			if horiz.length_squared() < 1e-5:
+				var lsh := skel.get_bone_global_pose(_bone("mixamorig_LeftArm")).origin
+				var rsh := skel.get_bone_global_pose(_bone("mixamorig_RightArm")).origin
+				horiz = (rsh - lsh) if arm_name.begins_with("mixamorig_Right") else (lsh - rsh)
+				horiz.y = 0.0
+			if horiz.length_squared() < 1e-6:
+				return
+			# Pitch in the vertical plane of the current reach. A hand that is back
+			# stays back, and a hand that is seaward stays seaward.
+			var axis := horiz.normalized().cross(Vector3.UP)
+			if axis.length_squared() < 1e-6:
+				return
+			axis = axis.normalized()
+			var reach := maxf(limb.length(), 0.04)
+			var want_dy := clampf(target_y - shp.y, -reach * 0.92, reach * 0.92)
+			var horiz_len := maxf(horiz.length(), 0.02)
+			var cur := atan2(limb.y, horiz_len)
+			var want := atan2(want_dy, horiz_len)
+			var delta := clampf(rad_to_deg(want - cur), -16.0, 16.0)
+			if absf(delta) < 0.4:
+				delta = -2.0 if hp.y > target_y else 2.0
+			var probe := Quaternion(axis, deg_to_rad(signf(delta))) * limb
+			if (probe.y - limb.y) * (target_y - hp.y) < 0.0:
+				axis = -axis
+			_rotate_world_axis(arm_i, axis, delta)
+
+	func _rotate_world_axis(bone: int, axis: Vector3, deg: float) -> void:
+		if bone < 0 or absf(deg) < 0.01 or axis.length_squared() < 1e-8:
+			return
+		var world_q := skel.get_bone_global_pose(bone).basis.get_rotation_quaternion()
+		_set_world_q(bone, Quaternion(axis.normalized(), deg_to_rad(deg)) * world_q)
+
 	func _sideways() -> void:
-		# 124_13 is a pitch: at the coil the shoulder line is about 40 deg off the
-		# throw. A skip stands side-on. Yaw the body once, keep the mocap arm
-		# world rotations so the elbow stays on the recorded bend, and put the
-		# feet back on the same patch of deck.
+		# 124_02 coils side-on after the leg kick, but the shoulder line is still
+		# short of a skip stance. Yaw the body once, keep the mocap arm world
+		# rotations so the elbow stays on the recorded bend, and put the feet
+		# back on the same patch of deck.
 		if not stance_ready:
 			_measure_stance()
 		if absf(stance_yaw) < 0.01:
@@ -634,14 +747,15 @@ class _Baker:
 		var hips := _bone("mixamorig_Hips")
 		if hips >= 0:
 			var hp := skel.get_bone_pose_position(hips)
-			hp.y -= 0.055
+			hp.y -= 0.11
 			skel.set_bone_pose_position(hips, hp)
-		_add_local("mixamorig_LeftUpLeg", Vector3.RIGHT, 18.0)
-		_add_local("mixamorig_RightUpLeg", Vector3.RIGHT, 18.0)
-		_add_local("mixamorig_LeftLeg", Vector3.RIGHT, -32.0)
-		_add_local("mixamorig_RightLeg", Vector3.RIGHT, -32.0)
-		_add_local("mixamorig_Spine", Vector3.RIGHT, 10.0)
-		_add_local("mixamorig_Spine1", Vector3.RIGHT, 6.0)
+		# Deeper knees, wide stance. Do not pitch the chest onto the boards.
+		_add_local("mixamorig_LeftUpLeg", Vector3.RIGHT, 32.0)
+		_add_local("mixamorig_RightUpLeg", Vector3.RIGHT, 32.0)
+		_add_local("mixamorig_LeftLeg", Vector3.RIGHT, -52.0)
+		_add_local("mixamorig_RightLeg", Vector3.RIGHT, -52.0)
+		_add_local("mixamorig_Spine", Vector3.RIGHT, 4.0)
+		_add_local("mixamorig_Spine1", Vector3.RIGHT, 2.0)
 
 	func _fingers(frame: int) -> void:
 		var curl := 0.72
