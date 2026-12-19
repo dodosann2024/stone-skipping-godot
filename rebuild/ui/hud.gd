@@ -539,18 +539,23 @@ func _place_banner(vp: Vector2) -> void:
 	var slot_right := vp.x - 136.0 - 4.0
 	var font_size := 16
 	var pad_x := 12.0
-	var pad_y := 12.0
+	# Single-line phase pills (蓄力 / 出手 / 水漂中) sit in a compact capsule.
+	# The three-line result keeps the taller pad so 新纪录! stays inside.
+	var phase_only := body.size() == 1 and gold == ""
+	var pad_y := 6.0 if phase_only else 12.0
 	var inner := 48.0
 	var text_h := 20.0
 	var pill_w := 76.0
-	var pill_h := 44.0
-	var y := 68.0
+	var pill_h := 36.0
+	var y := 66.0 if phase_only else 68.0
 	while font_size >= 12:
 		var block := _banner_block(body, gold, font_size)
 		inner = block.x
-		text_h = block.y
+		text_h = _line_box(font_size) if phase_only else block.y
 		pill_w = inner + pad_x * 2.0
 		pill_h = text_h + pad_y * 2.0
+		if phase_only:
+			pill_h = clampf(pill_h, 34.0, 38.0)
 		if pill_w <= slot_right - slot_left and y + pill_h <= 186.0:
 			break
 		font_size -= 1
@@ -558,18 +563,30 @@ func _place_banner(vp: Vector2) -> void:
 		font_size = 12
 		var block2 := _banner_block(body, gold, font_size)
 		inner = block2.x
-		text_h = block2.y
+		text_h = _line_box(font_size) if phase_only else block2.y
 		pill_w = inner + pad_x * 2.0
 		pill_h = text_h + pad_y * 2.0
+		if phase_only:
+			pill_h = clampf(pill_h, 34.0, 38.0)
 	var x := slot_left
 	if aim_box == null or not aim_box.visible:
 		x = clampf((slot_right - pill_w) * 0.5, 8.0, maxf(8.0, slot_right - pill_w))
+	var banner_box := banner_pill.get_theme_stylebox("panel") as StyleBoxFlat
+	if banner_box != null:
+		banner_box.set_corner_radius_all(int(round(pill_h * 0.5)) if phase_only else 14)
 	banner_pill.layout_mode = 0
 	banner_pill.position = Vector2(x, y)
 	banner_pill.size = Vector2(pill_w, pill_h)
 	var step := _line_box(font_size) + 2.0
 	var body_h := step * float(body.size()) - (2.0 if body.size() > 0 else 0.0)
-	_seat_banner_line(banner_body, "\n".join(body), pad_x, pad_y, inner, maxf(body_h, step), font_size, body.size() > 0)
+	var body_y := pad_y
+	var body_box := maxf(body_h, step)
+	if phase_only:
+		body_y = 0.0
+		body_box = pill_h
+	_seat_banner_line(banner_body, "\n".join(body), pad_x, body_y, inner, body_box, font_size, body.size() > 0)
+	if phase_only:
+		banner_body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var gold_y := pad_y + (body_h + 2.0 if body.size() > 0 else 0.0)
 	_seat_banner_line(banner_gold, gold, pad_x, gold_y, inner, step, font_size, gold != "")
 	_banner_sig = banner.text

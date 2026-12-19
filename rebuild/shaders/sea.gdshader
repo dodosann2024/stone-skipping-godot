@@ -299,6 +299,9 @@ void fragment() {
 	}
 	vec3 foam_col = mix(vec3(0.97, 0.99, 1.0), vec3(0.28, 0.34, 0.44), night_k);
 	col = mix(col, foam_col, foam * mix(0.92, 0.4, night_k));
+	// Moon sheen on the night water. Broad and cool, not a white sheet.
+	float moon = pow(max(dot(nw, normalize(vec3(-0.22, 0.94, 0.26))), 0.0), 14.0);
+	col += vec3(0.42, 0.56, 0.78) * moon * 0.055 * night_k * (1.0 - foam * 0.65);
 
 	// The sun sits behind the throw eye, so a sharp specular ran down the
 	// skip lane as a white bar. Specular is off. This shimmer is broad, and
@@ -326,9 +329,12 @@ void fragment() {
 	col = guide_dot(guide4, p, col);
 	col = guide_dot(guide5, p, col);
 
-	// Near and mid water stay deep turquoise through the skip lane.
-	// Haze is 0 until 90 m, then meets the sky only between 90 m and 220 m.
-	float haze_k = smoothstep(90.0, 220.0, cam_d);
+	// Skip lane 0-70 m stays deep sapphire. Aerial mist starts past ~88 m
+	// and melts the far navy into the coastal horizon. Same pass, no extra mesh.
+	// Measured throw-eye distances: skip-lane water under ~70 m, horizon lip ~150-175 m.
+	// Mist stays off the 0-70 m sapphire lane and melts the far navy into the sky.
+	float haze_k = smoothstep(86.0, 138.0, cam_d);
+	haze_k *= smoothstep(70.0, 88.0, cam_d);
 	col = mix(col, horizon_color, haze_k);
 
 	// Opaque past the shoreline so a terrain tile cannot show through as a hard rectangle.

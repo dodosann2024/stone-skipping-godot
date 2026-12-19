@@ -35,6 +35,11 @@ void sky() {
 	float h = clamp(up, 0.0, 1.0);
 	vec3 col = mix(hor, mid, smoothstep(0.0, 0.16, h));
 	col = mix(col, top, smoothstep(0.08, 0.55, h));
+	// Soft coastal mist on the horizon lip, same sky pass. The throw eye
+	// still reads a blue band, not a white sheet.
+	float mist = 1.0 - smoothstep(0.0, 0.07, abs(up));
+	vec3 mist_col = mix(vec3(0.70, 0.82, 0.90), vec3(0.12, 0.17, 0.28), night_k);
+	col = mix(col, mist_col, mist * 0.28);
 	// A thin warm lip. The throw camera only sees the low sky, so it must stay blue.
 	float lip = 1.0 - smoothstep(0.0, 0.05, h);
 	col = mix(col, vec3(0.90, 0.84, 0.74), lip * 0.14 * (1.0 - night_k));

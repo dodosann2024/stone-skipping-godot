@@ -1013,6 +1013,14 @@ func _lantern(at: Vector3) -> void:
 	body.add_child(cs)
 	root.setup(mi, body)
 	root.position = at
+	var lamp := OmniLight3D.new()
+	lamp.name = "Lamp"
+	lamp.position = Vector3(0.0, 1.08, 0.0)
+	lamp.light_color = Color(1.0, 0.66, 0.30)
+	lamp.light_energy = 0.0
+	lamp.omni_range = 4.8
+	lamp.shadow_enabled = false
+	root.add_child(lamp)
 	add_child(root)
 	items.append(root)
 
@@ -1206,7 +1214,8 @@ func apply_night(on: bool) -> void:
 	for item in items:
 		var lamp := item.get_node_or_null("Lamp") as OmniLight3D
 		if lamp != null:
-			lamp.light_energy = 0.8 if on else 0.0
+			var pier := str(item.name) == "Lantern"
+			lamp.light_energy = (1.25 if pier else 0.8) if on else 0.0
 		var fire := item.get_node_or_null("FireLight") as OmniLight3D
 		if fire != null:
 			fire.light_energy = 1.3 if on else 0.5
@@ -1282,14 +1291,14 @@ func _scatter_rocks(shore_z: float) -> void:
 
 func _cobble(st: SurfaceTool) -> void:
 	# Wider than it is tall. Darker where it sits, warmer on the sun face.
-	_flat_stone(st, 0.10, 0.22, 0.16, Color(0.38, 0.28, 0.20), Color(0.74, 0.58, 0.42))
-	_contact_disc(st, 0.26, 0.20, Color(0.26, 0.19, 0.13))
+	_flat_stone(st, 0.10, 0.22, 0.16, Color(0.32, 0.34, 0.36), Color(0.70, 0.68, 0.62))
+	_contact_disc(st, 0.26, 0.20, Color(0.24, 0.26, 0.28))
 
 
 func _limestone(st: SurfaceTool) -> void:
-	var side := Color(0.52, 0.44, 0.34)
-	var sun := Color(0.78, 0.66, 0.48)
-	var seam := Color(0.32, 0.26, 0.20)
+	var side := Color(0.50, 0.50, 0.48)
+	var sun := Color(0.74, 0.72, 0.66)
+	var seam := Color(0.28, 0.30, 0.32)
 	_slab(st, Vector3(0.0, 0.03, 0.0), Vector3(0.36, 0.06, 0.26), side, sun, seam)
 	_slab(st, Vector3(0.04, 0.075, -0.02), Vector3(0.22, 0.045, 0.16), side.lightened(0.04), sun, seam)
 	_slab(st, Vector3(-0.05, 0.108, 0.03), Vector3(0.13, 0.034, 0.11), side.lightened(0.08), sun.lightened(0.05), seam)
@@ -1456,13 +1465,13 @@ func _scatter_grass(shore_z: float) -> void:
 func _rock_mat() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(1.0, 0.96, 0.88)
-	mat.roughness = 0.84
+	mat.albedo_color = Color(0.96, 0.96, 0.94)
+	mat.roughness = 0.88
 	mat.metallic = 0.0
-	mat.metallic_specular = 0.08
-	# A warm fill so the face away from the sun is shade, not a black plane.
+	mat.metallic_specular = 0.06
+	# A cool fill so the shaded face stays slate, not a black plane.
 	mat.emission_enabled = true
-	mat.emission = Color(0.28, 0.20, 0.12)
+	mat.emission = Color(0.18, 0.19, 0.20)
 	# A light fill only. The cobble's own vertex color carries the sun.
 	mat.emission_energy_multiplier = 0.10
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1490,9 +1499,9 @@ func _place_stones(mesh: Mesh, spots: Array[Vector3], mat: Material, cluster: bo
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sx, sy, sz))
 		mm.set_instance_transform(i, Transform3D(b, spots[i]))
 		var warm := rng.randf()
-		var tint := Color(1.02, 0.94, 0.82).lerp(Color(0.90, 0.86, 0.76), warm)
+		var tint := Color(0.96, 0.96, 0.94).lerp(Color(0.86, 0.88, 0.90), warm)
 		if rng.randf() < 0.3:
-			tint = Color(0.86, 0.84, 0.76)
+			tint = Color(0.78, 0.80, 0.82)
 		mm.set_instance_color(i, tint)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
