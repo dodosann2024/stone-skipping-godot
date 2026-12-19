@@ -1,0 +1,773 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL
+Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.
+SUN_DIR 0.656 0.469 0.591
+MEADOW grass=306 flowers=39 tris=8124
+BOY_CLIPS idle=idle walk=walk run=run n=19
+CLIP_AUTHOR bench_lie lounger_lie
+BAKE stand ready bend=101 hand_deck=0.58 sh_deck=0.72 lhand_z=0.14 ahead=0.02 sh_ahead=0.06 side=0.22 clear=0.22 toe_dy=-0.10
+BAKE stand wind bend=98 hand_deck=0.65 sh_deck=0.72 lhand_z=0.17 ahead=-0.11 sh_ahead=-0.02 side=0.27 clear=0.29 toe_dy=-0.10
+BAKE stand whip bend=75 hand_deck=0.61 sh_deck=0.71 lhand_z=0.10 ahead=0.06 sh_ahead=0.12 side=0.29 clear=0.29 toe_dy=-0.10
+BAKE stand release bend=30 hand_deck=0.63 sh_deck=0.69 lhand_z=0.07 ahead=0.25 sh_ahead=0.23 side=0.26 clear=0.36 toe_dy=-0.11
+BAKE stand follow bend=79 hand_deck=0.63 sh_deck=0.70 lhand_z=0.06 ahead=0.22 sh_ahead=0.21 side=0.16 clear=0.28 toe_dy=-0.13
+BAKE crouch ready bend=101 hand_deck=0.49 sh_deck=0.63 lhand_z=0.14 ahead=0.02 sh_ahead=0.06 side=0.22 clear=0.22 toe_dy=-0.10
+BAKE crouch wind bend=98 hand_deck=0.55 sh_deck=0.63 lhand_z=0.17 ahead=-0.11 sh_ahead=-0.02 side=0.27 clear=0.29 toe_dy=-0.10
+BAKE crouch whip bend=75 hand_deck=0.51 sh_deck=0.61 lhand_z=0.10 ahead=0.06 sh_ahead=0.12 side=0.29 clear=0.29 toe_dy=-0.10
+BAKE crouch release bend=30 hand_deck=0.54 sh_deck=0.59 lhand_z=0.07 ahead=0.25 sh_ahead=0.24 side=0.26 clear=0.36 toe_dy=-0.11
+BAKE crouch follow bend=79 hand_deck=0.55 sh_deck=0.61 lhand_z=0.06 ahead=0.23 sh_ahead=0.22 side=0.16 clear=0.28 toe_dy=-0.13
+THROW_CLIPS throw_crouch throw_crouch_ready throw_stand throw_stand_ready release=0.58
+STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1
+STONE_AIM nominal=7/30.83 soft=6/24.93 loft=7/32.67 differ=1
+HINT_FIT vp=390 844 font=13 pill=158 52 at=116 624 need=130 inner=130 clip=0
+HUD_VP 390 844
+HUD_BTN 观景 254 16 124 44
+HUD_BTN 固定视角 254 68 124 44
+HUD_BTN 声音：开 254 120 124 44
+HUD_BTN 夜晚 254 172 124 44
+HUD_BTN 帧时间 254 792 124 36
+The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio
+The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio
+The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio
+The AudioContext was not allowed to start. It must be resumed (or created) after a user gesture on the page. https://developer.chrome.com/blog/autoplay/#web_audio
+HINT_FIT vp=390 844 font=13 pill=184 71 at=103 605 need=156 inner=156 clip=0
+MARK bench 3.20 2.20
+MARK tee 0.15 -27.48
+AIM_GUIDE on=0 n=0
+NAV -0.04 -25.61 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PIER_FEET x=-0.03 z=-25.35 y=0.78 gap=0.00/5.56 skate=0.00
+NAV -0.03 -25.09 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -0.02 -24.56 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -0.02 -24.04 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=126.60 p50=128.57 p95=140.63 max=144.50 proc_ms=409.40 phys_ms=1.30 peak_proc=409.40 peak_phys=7.30 vis_dc=60 vis_prim=68508 sh_dc=0 sh_prim=4999
+NAV -0.01 -23.52 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 0.00 -22.99 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=137.47 proc_ms=426.80 phys_ms=2.10
+SPIKE frame_ms=124.33 proc_ms=426.80 phys_ms=2.10
+NAV 0.01 -22.47 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=135.87 proc_ms=435.90 phys_ms=1.40
+SPIKE frame_ms=136.20 proc_ms=435.90 phys_ms=1.40
+NAV 0.02 -21.95 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=137.17 proc_ms=435.90 phys_ms=1.40
+SPIKE frame_ms=132.50 proc_ms=432.70 phys_ms=1.70
+NAV 0.02 -21.42 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PIER_FEET x=0.02 z=-21.42 y=0.78 gap=8.82/0.00 skate=0.00
+SPIKE frame_ms=129.90 proc_ms=432.70 phys_ms=1.70
+SPIKE frame_ms=139.73 proc_ms=453.70 phys_ms=1.40
+NAV 0.03 -20.90 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=117.43 proc_ms=453.70 phys_ms=1.40
+SPIKE frame_ms=136.30 proc_ms=431.10 phys_ms=2.50
+NAV 0.04 -20.38 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=146.17 proc_ms=431.10 phys_ms=2.50
+SPIKE frame_ms=133.03 proc_ms=431.10 phys_ms=2.50
+NAV 0.05 -19.85 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=300 m=8.9 y=0.78 spd=1.96 w=0.00/1.00 gap=8.8/0.0 scored=212
+SPIKE frame_ms=122.37 proc_ms=450.70 phys_ms=1.60
+SPIKE frame_ms=139.43 proc_ms=450.70 phys_ms=1.60
+NAV 0.05 -19.33 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=129.60 proc_ms=473.00 phys_ms=1.40
+SPIKE frame_ms=137.33 proc_ms=473.00 phys_ms=1.40
+NAV 0.06 -18.81 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=122.47 proc_ms=453.00 phys_ms=1.50
+SPIKE frame_ms=142.97 proc_ms=453.00 phys_ms=1.50
+NAV 0.07 -18.28 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=125.87 proc_ms=469.90 phys_ms=2.20
+SPIKE frame_ms=146.33 proc_ms=469.90 phys_ms=2.20
+NAV 0.08 -17.76 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=127.43 proc_ms=456.20 phys_ms=1.40
+PIER_FEET x=0.08 z=-17.50 y=0.78 gap=8.82/0.00 skate=0.00
+SPIKE frame_ms=136.67 proc_ms=456.20 phys_ms=1.40
+NAV 0.08 -17.24 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=124.47 proc_ms=463.20 phys_ms=1.40
+SPIKE frame_ms=142.33 proc_ms=463.20 phys_ms=1.40
+NAV 0.09 -16.71 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=123.80 proc_ms=463.20 phys_ms=1.40
+SPIKE frame_ms=130.47 proc_ms=508.20 phys_ms=1.90
+NAV 0.10 -16.19 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=145.07 proc_ms=508.20 phys_ms=1.90
+SPIKE frame_ms=134.07 proc_ms=469.90 phys_ms=1.40
+NAV 0.11 -15.67 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=130.30 proc_ms=469.90 phys_ms=1.40
+SPIKE frame_ms=129.40 proc_ms=470.90 phys_ms=1.60
+NAV 0.11 -15.14 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=130.90 proc_ms=470.90 phys_ms=1.60
+SPIKE frame_ms=146.00 proc_ms=524.60 phys_ms=1.40
+NAV 0.12 -14.62 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=119.67 proc_ms=524.60 phys_ms=1.40
+SPIKE frame_ms=144.50 proc_ms=493.50 phys_ms=3.70
+PROFILE frame_ms=144.50 p50=133.67 p95=145.07 max=146.33 proc_ms=493.50 phys_ms=3.70 peak_proc=524.60 peak_phys=3.70 vis_dc=64 vis_prim=87442 sh_dc=0 sh_prim=4999
+NAV 0.13 -14.10 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=134.37 proc_ms=493.50 phys_ms=3.70
+SPIKE frame_ms=131.60 proc_ms=477.30 phys_ms=1.40
+NAV 0.14 -13.59 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PIER_FEET x=0.14 z=-13.59 y=0.84 gap=8.82/0.00 skate=0.00
+SPIKE frame_ms=132.80 proc_ms=477.30 phys_ms=1.40
+SPIKE frame_ms=131.17 proc_ms=474.70 phys_ms=2.00
+NAV 0.14 -13.08 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=132.77 proc_ms=474.70 phys_ms=2.00
+SPIKE frame_ms=132.17 proc_ms=458.00 phys_ms=2.60
+NAV 0.15 -12.58 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=136.90 proc_ms=458.00 phys_ms=2.60
+SPIKE frame_ms=137.17 proc_ms=480.40 phys_ms=2.00
+NAV 0.16 -12.08 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=129.77 proc_ms=480.40 phys_ms=2.00
+SPIKE frame_ms=125.67 proc_ms=481.40 phys_ms=1.60
+NAV 0.17 -11.57 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=132.33 proc_ms=481.40 phys_ms=1.60
+SPIKE frame_ms=133.67 proc_ms=456.00 phys_ms=1.90
+NAV 0.17 -11.07 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=134.87 proc_ms=456.00 phys_ms=1.90
+SPIKE frame_ms=132.63 proc_ms=456.00 phys_ms=1.90
+NAV 0.18 -10.56 0.014 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=140.63 proc_ms=463.60 phys_ms=1.90
+ROUTE_POS f=600 m=18.5 y=1.31 spd=1.78 w=0.00/1.00 gap=8.8/0.0 scored=512
+SPIKE frame_ms=136.83 proc_ms=463.60 phys_ms=1.90
+NAV 0.31 -10.12 0.151 0.988 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=130.33 proc_ms=444.90 phys_ms=3.00
+SPIKE frame_ms=133.47 proc_ms=444.90 phys_ms=3.00
+NAV 0.67 -9.79 0.659 0.752 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=127.13 proc_ms=486.50 phys_ms=1.70
+SPIKE frame_ms=136.23 proc_ms=486.50 phys_ms=1.70
+NAV 1.06 -9.49 0.575 0.818 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=131.03 proc_ms=444.30 phys_ms=2.20
+SPIKE frame_ms=130.27 proc_ms=444.30 phys_ms=2.20
+NAV 1.46 -9.18 0.817 0.577 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=130.50 proc_ms=558.10 phys_ms=1.70
+SPIKE frame_ms=141.80 proc_ms=558.10 phys_ms=1.70
+NAV 1.87 -8.87 0.847 0.531 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=125.43 proc_ms=483.10 phys_ms=1.70
+SPIKE frame_ms=134.00 proc_ms=483.10 phys_ms=1.70
+NAV 2.28 -8.55 0.978 0.209 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=146.57 proc_ms=429.40 phys_ms=1.70
+SPIKE frame_ms=133.33 proc_ms=429.40 phys_ms=1.70
+NAV 2.65 -8.22 0.701 0.713 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=127.70 proc_ms=429.40 phys_ms=1.70
+SPIKE frame_ms=131.17 proc_ms=444.50 phys_ms=1.70
+NAV 3.02 -7.89 0.791 0.612 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=130.07 proc_ms=444.50 phys_ms=1.70
+SPIKE frame_ms=136.80 proc_ms=428.90 phys_ms=1.80
+NAV 3.32 -7.51 0.679 0.734 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=133.00 proc_ms=428.90 phys_ms=1.80
+SPIKE frame_ms=127.40 proc_ms=472.00 phys_ms=1.90
+NAV 3.54 -7.07 0.500 0.866 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=146.10 proc_ms=472.00 phys_ms=1.90
+SPIKE frame_ms=134.10 proc_ms=489.10 phys_ms=2.00
+NAV 3.76 -6.63 0.450 0.893 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=121.23 proc_ms=489.10 phys_ms=2.00
+SPIKE frame_ms=137.33 proc_ms=493.90 phys_ms=1.90
+NAV 3.99 -6.17 0.479 0.878 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=131.67 proc_ms=493.90 phys_ms=1.90
+SPIKE frame_ms=132.80 proc_ms=493.90 phys_ms=1.90
+NAV 4.21 -5.71 0.603 0.798 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=141.10 proc_ms=461.10 phys_ms=2.90
+SPIKE frame_ms=134.10 proc_ms=461.10 phys_ms=2.90
+NAV 4.44 -5.25 0.482 0.876 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=130.77 proc_ms=421.80 phys_ms=1.70
+SPIKE frame_ms=131.33 proc_ms=421.80 phys_ms=1.70
+NAV 4.67 -4.78 0.492 0.871 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=132.20 p50=132.80 p95=145.07 max=146.57 proc_ms=391.90 phys_ms=1.40 peak_proc=558.10 peak_phys=3.70 vis_dc=23 vis_prim=72396 sh_dc=0 sh_prim=4999
+NAV 4.93 -4.26 0.432 0.902 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 5.19 -3.73 0.429 0.903 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 5.45 -3.19 0.425 0.905 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 5.46 -2.67 0.135 0.991 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=148.40 proc_ms=637.80 phys_ms=1.60
+ROUTE_POS f=900 m=28.3 y=3.41 spd=2.18 w=0.00/1.00 gap=4.6/0.0 scored=796
+SPIKE frame_ms=133.13 proc_ms=637.80 phys_ms=1.60
+NAV 5.24 -2.18 -0.335 0.942 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 4.98 -1.68 -0.435 0.900 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 4.71 -1.15 -0.459 0.888 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 4.45 -0.64 -0.464 0.886 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 4.18 -0.14 -0.466 0.885 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 3.91 0.38 -0.466 0.885 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 3.63 0.90 -0.467 0.884 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 3.36 1.44 -0.467 0.884 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 2.95 1.76 -0.467 0.884 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 2.38 1.76 -0.406 0.914 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 2.20 2.30 -0.237 0.972 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 2.14 2.83 -0.603 0.798 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=135.03 proc_ms=456.10 phys_ms=2.20
+NAV 1.92 2.86 -0.859 0.512 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=129.30 proc_ms=456.10 phys_ms=2.20
+NAV 1.48 2.83 -1.000 0.024 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 0.95 2.77 -0.997 -0.080 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV 0.37 2.71 -0.995 -0.104 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -0.22 2.64 -0.994 -0.109 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -0.81 2.58 -0.994 -0.110 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=127.47 p50=133.00 p95=145.73 max=148.40 proc_ms=372.20 phys_ms=1.90 peak_proc=637.80 peak_phys=2.60 vis_dc=9 vis_prim=62434 sh_dc=0 sh_prim=4999
+NAV -1.40 2.51 -0.994 -0.110 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=1200 m=38.7 y=4.38 spd=2.30 w=0.02/0.98 gap=5.7/-0.0 scored=1040
+NAV -1.98 2.45 -0.994 -0.110 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -2.57 2.38 -0.994 -0.110 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -3.17 2.31 -0.994 -0.110 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -3.76 2.25 -0.994 -0.110 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.35 2.18 -0.994 -0.110 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.83 2.13 -0.994 -0.110 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.88 2.05 -0.559 -0.829 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.94 1.69 -0.326 -0.945 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=134.57 proc_ms=713.00 phys_ms=2.70
+SPIKE frame_ms=142.17 proc_ms=713.00 phys_ms=2.70
+NAV -5.00 1.19 -0.156 -0.988 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=121.60 proc_ms=713.00 phys_ms=2.70
+NAV -5.06 0.64 -0.117 -0.993 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.12 0.06 -0.108 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.19 -0.53 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.25 -1.12 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.31 -1.72 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.38 -2.31 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.44 -2.89 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.50 -3.47 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.56 -4.06 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.63 -4.65 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=1500 m=49.1 y=1.73 spd=2.30 w=0.00/1.00 gap=7.8/0.0 scored=1268
+NAV -5.69 -5.25 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.75 -5.85 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.82 -6.45 -0.106 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=122.83 p50=133.00 p95=145.07 max=148.40 proc_ms=385.70 phys_ms=1.80 peak_proc=713.00 peak_phys=2.70 vis_dc=33 vis_prim=80364 sh_dc=0 sh_prim=4999
+NAV -5.88 -7.02 -0.105 -0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=134.60 proc_ms=880.10 phys_ms=1.70
+NAV -5.70 -7.11 0.674 -0.739 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.28 -7.21 0.954 -0.301 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=133.10 proc_ms=462.10 phys_ms=2.40
+NAV -4.76 -7.31 0.980 -0.201 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=133.27 proc_ms=462.10 phys_ms=2.40
+SPIKE frame_ms=134.97 proc_ms=462.10 phys_ms=2.40
+NAV -4.71 -7.32 0.984 -0.177 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.32 0.985 -0.171 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=130.70 proc_ms=423.00 phys_ms=1.60
+SPIKE frame_ms=138.27 proc_ms=423.00 phys_ms=1.60
+NAV -4.71 -7.32 0.985 -0.170 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.32 0.985 -0.170 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.44 0.970 -0.243 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=131.10 proc_ms=423.40 phys_ms=1.60
+NAV -4.71 -7.67 0.951 -0.309 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=138.10 proc_ms=423.40 phys_ms=1.60
+SPIKE frame_ms=124.17 proc_ms=452.90 phys_ms=1.80
+NAV -4.71 -7.85 0.954 -0.300 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=140.10 proc_ms=452.90 phys_ms=1.80
+SPIKE frame_ms=137.80 proc_ms=452.90 phys_ms=1.80
+NAV -4.71 -7.93 0.962 -0.272 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=121.80 proc_ms=432.20 phys_ms=2.50
+SPIKE frame_ms=143.07 proc_ms=432.20 phys_ms=2.50
+NAV -4.71 -7.93 0.967 -0.254 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=132.20 proc_ms=426.90 phys_ms=1.90
+SPIKE frame_ms=137.90 proc_ms=426.90 phys_ms=1.90
+NAV -4.71 -7.93 0.969 -0.248 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=120.83 proc_ms=432.00 phys_ms=1.70
+SPIKE frame_ms=133.30 proc_ms=432.00 phys_ms=1.70
+NAV -4.71 -7.93 0.999 -0.043 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=143.77 proc_ms=432.00 phys_ms=1.70
+SPIKE frame_ms=125.07 proc_ms=424.20 phys_ms=1.70
+NAV -4.71 -7.93 0.998 0.058 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=1800 m=52.9 y=1.38 spd=2.30 w=0.00/1.00 gap=12.6/0.0 scored=1496
+SPIKE frame_ms=144.13 proc_ms=424.20 phys_ms=1.70
+SPIKE frame_ms=132.40 proc_ms=423.60 phys_ms=1.70
+NAV -4.71 -7.75 0.997 0.080 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=125.00 proc_ms=423.60 phys_ms=1.70
+SPIKE frame_ms=135.20 proc_ms=477.80 phys_ms=1.90
+NAV -4.71 -7.18 0.933 0.359 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=139.43 proc_ms=477.80 phys_ms=1.90
+SPIKE frame_ms=122.07 proc_ms=477.80 phys_ms=1.90
+NAV -4.71 -7.15 0.906 0.424 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.14 0.902 0.432 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.14 0.901 0.433 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.901 0.433 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=127.33 p50=133.10 p95=144.50 max=148.40 proc_ms=388.50 phys_ms=1.80 peak_proc=880.10 peak_phys=4.30 vis_dc=39 vis_prim=76198 sh_dc=0 sh_prim=9998
+NAV -4.71 -7.15 0.791 0.612 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.590 0.807 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.532 0.847 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.92 -6.98 0.327 0.945 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.02 -6.41 -0.044 0.999 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.10 -5.82 -0.100 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.17 -5.21 -0.112 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.25 -4.62 -0.113 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.32 -4.03 -0.113 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.40 -3.43 -0.112 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.47 -2.84 -0.111 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.54 -2.25 -0.109 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.62 -1.65 -0.107 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=2100 m=59.6 y=2.61 spd=2.30 w=0.00/1.00 gap=12.6/0.0 scored=1796
+NAV -5.69 -1.05 -0.105 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.76 -0.45 -0.103 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.83 0.16 -0.100 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.89 0.76 -0.096 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.94 0.76 -0.093 0.996 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.97 0.41 -0.358 -0.934 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -0.09 -0.069 -0.998 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -0.65 -0.017 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -1.24 -0.006 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -1.83 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=137.30 p50=133.10 p95=144.77 max=148.40 proc_ms=399.00 phys_ms=1.90 peak_proc=399.20 peak_phys=3.60 vis_dc=47 vis_prim=81756 sh_dc=0 sh_prim=4999
+NAV -5.98 -2.43 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -3.02 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -3.62 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -4.22 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -4.82 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -5.42 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -6.02 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -6.00 -6.63 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=2400 m=69.8 y=1.41 spd=0.60 w=0.00/1.00 gap=7.8/0.0 scored=2024
+NAV -5.98 -7.04 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.69 -7.14 0.857 -0.516 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=143.60 proc_ms=532.30 phys_ms=1.80
+NAV -5.23 -7.24 0.969 -0.248 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.33 0.983 -0.185 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=129.43 proc_ms=420.50 phys_ms=1.30
+SPIKE frame_ms=143.37 proc_ms=420.50 phys_ms=1.30
+NAV -4.71 -7.33 0.985 -0.171 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=129.87 proc_ms=423.20 phys_ms=2.50
+SPIKE frame_ms=132.97 proc_ms=423.20 phys_ms=2.50
+NAV -4.71 -7.33 0.986 -0.168 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=121.90 proc_ms=423.20 phys_ms=2.50
+NAV -4.71 -7.33 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.33 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.38 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.60 0.957 -0.292 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=128.40 proc_ms=422.50 phys_ms=1.50
+SPIKE frame_ms=134.00 proc_ms=422.50 phys_ms=1.50
+NAV -4.71 -7.78 0.952 -0.305 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=142.37 proc_ms=428.40 phys_ms=1.90
+SPIKE frame_ms=136.70 proc_ms=428.40 phys_ms=1.90
+NAV -4.71 -7.93 0.959 -0.282 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=123.90 proc_ms=428.80 phys_ms=2.30
+SPIKE frame_ms=138.07 proc_ms=428.80 phys_ms=2.30
+NAV -4.71 -7.93 0.966 -0.258 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=130.80 proc_ms=428.80 phys_ms=2.30
+SPIKE frame_ms=137.00 proc_ms=433.40 phys_ms=1.90
+NAV -4.71 -7.93 0.968 -0.249 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=138.80 proc_ms=433.40 phys_ms=1.90
+SPIKE frame_ms=118.70 proc_ms=429.70 phys_ms=1.60
+PROFILE frame_ms=118.70 p50=133.00 p95=144.77 max=148.40 proc_ms=429.70 phys_ms=1.60 peak_proc=532.30 peak_phys=4.00 vis_dc=58 vis_prim=78650 sh_dc=0 sh_prim=4999
+NAV -4.71 -7.93 0.992 -0.128 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=139.17 proc_ms=429.70 phys_ms=1.60
+SPIKE frame_ms=128.57 proc_ms=429.70 phys_ms=1.60
+NAV -4.71 -7.93 1.000 0.029 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.93 0.997 0.073 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.43 0.960 0.281 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.912 0.410 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=2700 m=72.5 y=1.58 spd=2.29 w=0.00/1.00 gap=12.3/0.0 scored=2252
+NAV -4.71 -7.14 0.903 0.430 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.902 0.433 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.14 0.901 0.433 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.901 0.433 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.656 0.755 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.550 0.835 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.74 -7.14 0.424 0.906 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.00 -6.67 0.022 1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.07 -6.08 -0.087 0.996 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.14 -5.48 -0.109 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.22 -4.87 -0.113 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.29 -4.28 -0.113 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.36 -3.69 -0.113 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.44 -3.10 -0.111 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.51 -2.51 -0.110 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.59 -1.91 -0.108 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.66 -1.31 -0.106 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.73 -0.71 -0.104 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=139.87 p50=133.03 p95=145.03 max=148.40 proc_ms=378.30 phys_ms=1.60 peak_proc=429.70 peak_phys=2.80 vis_dc=12 vis_prim=64306 sh_dc=0 sh_prim=4999
+NAV -5.80 -0.11 -0.101 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=3000 m=80.1 y=2.86 spd=2.30 w=0.00/1.00 gap=12.3/-0.0 scored=2552
+NAV -5.86 0.49 -0.098 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.91 0.83 -0.092 0.996 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.96 0.59 -0.503 -0.864 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.97 0.14 -0.116 -0.993 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -0.40 -0.026 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -0.98 -0.008 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -1.57 -0.004 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -2.17 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -2.76 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -3.35 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -3.95 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -4.55 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -5.16 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -5.76 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -6.00 -6.37 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -6.00 -6.98 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.85 -7.10 0.616 -0.788 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=140.63 proc_ms=501.10 phys_ms=1.50
+SPIKE frame_ms=130.70 proc_ms=501.10 phys_ms=1.50
+NAV -5.44 -7.20 0.948 -0.319 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=128.20 proc_ms=501.10 phys_ms=1.50
+SPIKE frame_ms=137.57 proc_ms=426.50 phys_ms=1.40
+NAV -4.92 -7.30 0.979 -0.203 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=3300 m=89.9 y=1.53 spd=2.14 w=0.98/0.02 gap=-0.0/10.2 scored=2756
+SPIKE frame_ms=130.27 proc_ms=426.50 phys_ms=1.40
+NAV -4.71 -7.33 0.985 -0.175 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.33 0.986 -0.168 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=145.27 p50=132.97 p95=145.03 max=148.40 proc_ms=409.70 phys_ms=1.60 peak_proc=501.10 peak_phys=3.60 vis_dc=58 vis_prim=78720 sh_dc=0 sh_prim=4999
+NAV -4.71 -7.33 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=128.00 proc_ms=422.40 phys_ms=2.20
+SPIKE frame_ms=141.07 proc_ms=422.40 phys_ms=2.20
+NAV -4.71 -7.33 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.33 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.51 0.968 -0.251 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=143.23 proc_ms=431.90 phys_ms=2.00
+NAV -4.71 -7.70 0.952 -0.305 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=131.67 proc_ms=431.90 phys_ms=2.00
+SPIKE frame_ms=135.73 proc_ms=447.00 phys_ms=3.70
+NAV -4.71 -7.88 0.956 -0.294 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=119.93 proc_ms=447.00 phys_ms=3.70
+SPIKE frame_ms=139.97 proc_ms=428.30 phys_ms=2.20
+NAV -4.71 -7.93 0.964 -0.267 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=131.43 proc_ms=428.30 phys_ms=2.20
+SPIKE frame_ms=136.67 proc_ms=428.30 phys_ms=2.20
+NAV -4.71 -7.93 0.968 -0.252 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=128.60 proc_ms=439.60 phys_ms=2.30
+SPIKE frame_ms=135.97 proc_ms=439.60 phys_ms=2.30
+NAV -4.71 -7.93 0.969 -0.248 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=126.80 proc_ms=422.60 phys_ms=1.90
+SPIKE frame_ms=144.07 proc_ms=422.60 phys_ms=1.90
+NAV -4.71 -7.93 1.000 -0.022 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.93 0.998 0.061 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=136.87 proc_ms=422.10 phys_ms=2.10
+NAV -4.71 -7.68 0.990 0.141 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=140.63 proc_ms=422.10 phys_ms=2.10
+NAV -4.71 -7.15 0.923 0.385 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.905 0.426 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.902 0.432 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.901 0.433 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=3600 m=91.5 y=1.58 spd=2.30 w=0.00/1.00 gap=5.7/-0.0 scored=3024
+NAV -4.71 -7.15 0.901 0.433 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.771 0.637 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.578 0.816 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.15 0.530 0.848 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.96 -6.92 0.136 0.991 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.03 -6.34 -0.061 0.998 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.11 -5.74 -0.103 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=120.63 p50=133.10 p95=144.97 max=148.40 proc_ms=388.20 phys_ms=1.80 peak_proc=447.00 peak_phys=4.30 vis_dc=30 vis_prim=74460 sh_dc=0 sh_prim=4999
+NAV -5.18 -5.14 -0.112 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.26 -4.54 -0.114 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.33 -3.95 -0.113 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.41 -3.36 -0.112 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.48 -2.77 -0.111 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.55 -2.17 -0.109 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.63 -1.57 -0.107 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.70 -0.98 -0.105 0.994 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.77 -0.37 -0.102 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.83 0.23 -0.100 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.90 0.83 -0.095 0.995 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.95 0.73 -0.946 -0.325 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=3900 m=100.0 y=2.87 spd=1.62 w=1.00/0.36 gap=-0.0/1.7 scored=3308
+NAV -5.97 0.35 -0.217 -0.976 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -0.16 -0.049 -0.999 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=118.73 proc_ms=389.70 phys_ms=8.20
+SPIKE frame_ms=147.20 proc_ms=389.70 phys_ms=8.20
+NAV -5.98 -0.73 -0.013 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=119.43 proc_ms=389.70 phys_ms=8.20
+NAV -5.98 -1.31 -0.005 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -1.91 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.98 -2.50 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -3.09 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -3.69 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -4.29 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -5.99 -4.89 -0.003 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+PROFILE frame_ms=126.93 p50=133.10 p95=144.97 max=148.30 proc_ms=411.10 phys_ms=1.70 peak_proc=415.00 peak_phys=8.20 vis_dc=39 vis_prim=81388 sh_dc=0 sh_prim=4999
+NAV -5.99 -5.50 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -6.00 -6.10 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -6.00 -6.71 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=126.90 proc_ms=422.60 phys_ms=1.80
+NAV -5.96 -7.05 -0.002 -1.000 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=144.50 proc_ms=422.60 phys_ms=1.80
+SPIKE frame_ms=128.27 proc_ms=508.50 phys_ms=1.50
+NAV -5.64 -7.16 0.892 -0.452 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=131.80 proc_ms=508.50 phys_ms=1.50
+SPIKE frame_ms=128.67 proc_ms=525.10 phys_ms=1.60
+NAV -5.16 -7.25 0.972 -0.236 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=137.47 proc_ms=525.10 phys_ms=1.60
+SPIKE frame_ms=133.50 proc_ms=525.10 phys_ms=1.60
+NAV -4.71 -7.33 0.983 -0.182 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=142.53 proc_ms=428.50 phys_ms=1.80
+SPIKE frame_ms=129.27 proc_ms=428.50 phys_ms=1.80
+NAV -4.71 -7.33 0.985 -0.170 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.33 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_POS f=4200 m=108.8 y=1.53 spd=2.30 w=0.98/0.02 gap=-0.0/8.5 scored=3512
+NAV -4.71 -7.33 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.33 0.986 -0.167 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.40 0.981 -0.193 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.60 0.955 -0.297 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=127.03 proc_ms=439.40 phys_ms=1.40
+SPIKE frame_ms=143.10 proc_ms=439.40 phys_ms=1.40
+NAV -4.71 -7.78 0.952 -0.306 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=132.50 proc_ms=436.70 phys_ms=1.50
+SPIKE frame_ms=130.70 proc_ms=436.70 phys_ms=1.50
+NAV -4.71 -7.93 0.959 -0.283 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=128.30 proc_ms=425.30 phys_ms=1.50
+SPIKE frame_ms=132.10 proc_ms=425.30 phys_ms=1.50
+NAV -4.71 -7.93 0.966 -0.258 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=140.47 proc_ms=424.90 phys_ms=2.20
+SPIKE frame_ms=137.37 proc_ms=424.90 phys_ms=2.20
+NAV -4.71 -7.93 0.968 -0.249 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+SPIKE frame_ms=123.90 proc_ms=424.90 phys_ms=2.20
+NAV -4.71 -7.93 0.993 -0.115 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.93 0.999 0.040 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.93 0.997 0.075 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+NAV -4.71 -7.36 0.948 0.318 stick 0.00 0.00
+CAM_PITCH deg=35.0 framing=
+ROUTE_HIST -1:1704 0:1977 
+ROUTE_DONE m=110.0 stance=3681 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00
+PAGEERROR Cannot read properties of null (reading 'currentTime')

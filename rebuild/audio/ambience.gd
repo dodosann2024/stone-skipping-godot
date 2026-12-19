@@ -23,11 +23,11 @@ func _ready() -> void:
 		p.volume_db = -8.0
 		add_child(p)
 		steps.append(p)
-	# 0 is the sink. 1..7 rise in pitch with each skip.
-	for i in 8:
+	# 0 is the sink. 1..8 climb a major scale, one degree per skip.
+	for i in 9:
 		var p := AudioStreamPlayer.new()
 		p.stream = _plip_wav(i)
-		p.volume_db = -7.0 if i > 0 else -9.0
+		p.volume_db = -7.0 if i > 0 else -11.0
 		add_child(p)
 		_plips.append(p)
 	for kind in ["sand", "grass", "wood"]:
@@ -75,27 +75,36 @@ func splash(skip: int = 1) -> void:
 func _plip_wav(index: int) -> AudioStreamWAV:
 	var rate := 22050
 	var sink := index == 0
-	var dur := 0.12 if sink else 0.052
+	var dur := 0.18 if sink else 0.050
 	var n := int(rate * dur)
 	var data := PackedByteArray()
 	data.resize(n * 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 70 + index
-	# Each skip steps up by a clear interval. The attack is a short click, then a tone.
-	var freq := 190.0 if sink else (720.0 + float(index - 1) * 130.0)
+	# F5 and up the major scale. Skip 1 is F5, skip 8 is the octave.
+	var semis := [0, 2, 4, 5, 7, 9, 11, 12]
+	var freq := 698.46 * pow(2.0, float(semis[clampi(index - 1, 0, semis.size() - 1)]) / 12.0)
 	var phase := 0.0
 	for i in n:
 		var t := float(i) / float(rate)
-		var u := t / dur
-		var glide := freq * (1.0 + (0.01 if sink else 0.06) * u)
-		phase += TAU * glide / float(rate)
-		var attack := clampf(t / 0.0035, 0.0, 1.0)
-		var env := attack * exp(-t * (11.0 if sink else 46.0))
-		var tone := sin(phase) * (0.28 if sink else 0.74)
-		var click := (rng.randf() * 2.0 - 1.0) * exp(-t * 220.0) * 0.5
-		var fizz := (rng.randf() * 2.0 - 1.0) * exp(-t * (7.0 if sink else 55.0)) * (0.32 if sink else 0.10)
-		var s := (tone + click + fizz) * env
-		var v := int(clampf(s, -1.0, 1.0) * 28000.0)
+		var s := 0.0
+		if sink:
+			# A short click, then a soft splash tail. Not a low thud.
+			var attack := clampf(t / 0.002, 0.0, 1.0)
+			var click := sin(t * TAU * 1860.0) * exp(-t * 260.0) * 0.42
+			var body := sin(t * TAU * 280.0) * exp(-t * 16.0) * 0.16
+			var wash := (rng.randf() * 2.0 - 1.0) * exp(-t * 11.0) * 0.38
+			s = (click + body + wash) * attack
+		else:
+			var u := t / dur
+			var glide := freq * (1.0 + 0.045 * u)
+			phase += TAU * glide / float(rate)
+			var attack := clampf(t / 0.0028, 0.0, 1.0)
+			var env := attack * exp(-t * 48.0)
+			var tone := sin(phase) * 0.70
+			var click := (rng.randf() * 2.0 - 1.0) * exp(-t * 240.0) * 0.42
+			s = (tone + click) * env
+		var v := int(clampf(s, -1.0, 1.0) * 26000.0)
 		data[i * 2] = v & 255
 		data[i * 2 + 1] = (v >> 8) & 255
 	return _wav(rate, data)

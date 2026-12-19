@@ -99,13 +99,17 @@ float _px(float cam) {
 // so the mark is stretched along Z and stays a few pixels, smaller than the
 // gap to the next bounce. cam is the horizontal distance from the eye.
 float _skip_mark(vec2 p, vec2 at, float cam) {
-	float c = max(cam, 6.0);
+	// World ellipses collapse to a sliver at 10°. Size the knot in pixels so
+	// each bounce stays a few pixels of glint, and still smaller than the gap.
 	vec2 d = p - at;
-	vec2 e = vec2(d.x / (c * 0.0042), d.y / (c * 0.020));
-	return exp(-dot(e, e));
+	float px = max(length(dFdx(p)), length(dFdy(p)));
+	float r = length(d) / max(px, 0.0015);
+	float bead = smoothstep(7.5, 2.4, r);
+	float ring = smoothstep(1.6, 0.15, abs(r - 11.0));
+	return max(bead, ring * 0.9);
 }
 
-vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col, float cam) {
+vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col, float cam, inout float mk) {
 	if (r.w < 0.5) {
 		return col;
 	}
@@ -116,11 +120,14 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col, float cam) {
 	float dist = length(p - r.xy);
 	float rad = 0.28 + age * 0.85;
 	float fade = pow(1.0 - smoothstep(0.12, 3.2, age), 1.05);
-	float w = max(_px(cam) * 0.55, 0.05);
+	float w = max(_px(cam) * 0.85, 0.07);
 	// A thin crest only. The middle of the ring stays the deep water.
 	float crest = exp(-pow((dist - rad) / w, 2.0)) * fade;
-	float bead = _skip_mark(p, r.xy, cam) * fade * 0.9;
-	return mix(col, vec3(0.97, 0.99, 1.0), clamp(max(crest * 0.75, bead), 0.0, 0.94));
+	float bead = _skip_mark(p, r.xy, cam) * fade;
+	// Albedo is lit, so a white mix comes out pale blue. mk is added as emission.
+	float mark = clamp(max(crest, bead), 0.0, 1.0);
+	mk = max(mk, mark);
+	return mix(col, vec3(0.99, 1.0, 1.0), mark * 0.92);
 }
 
 vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col, float cam) {
@@ -140,7 +147,7 @@ vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col, float cam) {
 	return mix(col, vec3(0.96, 0.99, 1.0), k);
 }
 
-vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col, float cam) {
+vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col, float cam, inout float mk) {
 	if (a.w < 0.5) {
 		return col;
 	}
@@ -157,9 +164,10 @@ vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col, float cam) {
 	float dist = length(p - a.xy);
 	float w = max(_px(cam) * 0.45, 0.045);
 	float knot = _skip_mark(p, a.xy, cam) * fade;
-	float ring = exp(-pow((dist - rad) / w, 2.0)) * fade * 0.72;
-	float mark = clamp(max(knot, ring), 0.0, 0.96);
-	return mix(col, vec3(0.98, 1.0, 1.0), mark);
+	float ring = exp(-pow((dist - rad) / max(w, 0.06), 2.0)) * fade;
+	float mark = clamp(max(knot, ring), 0.0, 1.0);
+	mk = max(mk, mark);
+	return mix(col, vec3(0.98, 1.0, 1.0), mark * 0.9);
 }
 
 vec3 _join(vec2 p, float t, vec3 col, vec4 a, vec4 b, float cam) {
@@ -170,16 +178,16 @@ vec3 _join(vec2 p, float t, vec3 col, vec4 a, vec4 b, float cam) {
 }
 
 
-vec3 skim_wake(vec2 p, float t, vec3 col, float cam) {
+vec3 skim_wake(vec2 p, float t, vec3 col, float cam, inout float mk) {
 	// Constant indices. The compatibility renderer rejects a loop index on a uniform array.
-	col = _point_wake(p, trail0, td0, t, col, cam);
-	col = _point_wake(p, trail1, td1, t, col, cam);
-	col = _point_wake(p, trail2, td2, t, col, cam);
-	col = _point_wake(p, trail3, td3, t, col, cam);
-	col = _point_wake(p, trail4, td4, t, col, cam);
-	col = _point_wake(p, trail5, td5, t, col, cam);
-	col = _point_wake(p, trail6, td6, t, col, cam);
-	col = _point_wake(p, trail7, td7, t, col, cam);
+	col = _point_wake(p, trail0, td0, t, col, cam, mk);
+	col = _point_wake(p, trail1, td1, t, col, cam, mk);
+	col = _point_wake(p, trail2, td2, t, col, cam, mk);
+	col = _point_wake(p, trail3, td3, t, col, cam, mk);
+	col = _point_wake(p, trail4, td4, t, col, cam, mk);
+	col = _point_wake(p, trail5, td5, t, col, cam, mk);
+	col = _point_wake(p, trail6, td6, t, col, cam, mk);
+	col = _point_wake(p, trail7, td7, t, col, cam, mk);
 	col = _join(p, t, col, trail0, trail1, cam);
 	col = _join(p, t, col, trail1, trail2, cam);
 	col = _join(p, t, col, trail2, trail3, cam);
@@ -319,13 +327,14 @@ void fragment() {
 	// After the lighting, so the ring stays a bright edge instead of a tint.
 	// Distance is computed here. Helper functions cannot read the camera on this renderer.
 	float eye = length(p - CAMERA_POSITION_WORLD.xz);
-	col = ripple_at(ripple0, p, t, col, eye);
-	col = ripple_at(ripple1, p, t, col, eye);
-	col = ripple_at(ripple2, p, t, col, eye);
-	col = ripple_at(ripple3, p, t, col, eye);
-	col = ripple_at(ripple4, p, t, col, eye);
-	col = ripple_at(ripple5, p, t, col, eye);
-	col = skim_wake(p, t, col, eye);
+	float skip_mk = 0.0;
+	col = ripple_at(ripple0, p, t, col, eye, skip_mk);
+	col = ripple_at(ripple1, p, t, col, eye, skip_mk);
+	col = ripple_at(ripple2, p, t, col, eye, skip_mk);
+	col = ripple_at(ripple3, p, t, col, eye, skip_mk);
+	col = ripple_at(ripple4, p, t, col, eye, skip_mk);
+	col = ripple_at(ripple5, p, t, col, eye, skip_mk);
+	col = skim_wake(p, t, col, eye, skip_mk);
 	col = guide_dot(guide0, p, col);
 	col = guide_dot(guide1, p, col);
 	col = guide_dot(guide2, p, col);
@@ -357,5 +366,8 @@ void fragment() {
 	// down to black. Emission keeps a cool streak on the water past the tee.
 	float sheen = moon * (1.0 - foam * 0.65);
 	float path = lane * (0.50 + 0.50 * moon) * (1.0 - foam * 0.45);
+	// Daylight multiplies albedo, which turned the skip crests pale blue.
+	// Emission keeps each knot a crisp glint. Night path is unchanged.
 	EMISSION = (vec3(0.34, 0.46, 0.66) * sheen * 0.48 + vec3(0.40, 0.54, 0.76) * path * 0.42) * night_k;
+	EMISSION += vec3(0.82, 0.93, 1.0) * skip_mk * 1.45;
 }

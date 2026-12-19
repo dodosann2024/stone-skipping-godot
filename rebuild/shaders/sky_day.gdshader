@@ -84,6 +84,47 @@ void sky() {
 	float glow = pow(sun_d, 36.0);
 	col += vec3(1.0, 0.96, 0.84) * (disc * 0.7 + glow * 0.10) * (1.0 - night_k);
 
+	// Night only. Same sky() pass: no mesh, no extra draw.
+	// No TIME, so the radiance cubemap still bakes once.
+	// The sea path is the -Z lane (x = 0). The moon sits on that azimuth,
+	// about 15° up, so the night-pier eye finds it above the shimmer.
+	if (night_k > 0.5 && up > 0.0) {
+		vec3 mdir = normalize(vec3(0.0, 0.268, -1.0));
+		float md = max(dot(dir, mdir), 0.0);
+		// Soft disc. The last pass clipped to white.
+		float moon_disc = smoothstep(0.9984, 0.99955, md);
+		float limb = smoothstep(0.9968, 0.9992, md);
+		float halo = pow(md, 22.0);
+		float wide = pow(md, 6.0);
+		col += vec3(0.78, 0.84, 0.93) * moon_disc * 0.40 * night_k;
+		col += vec3(0.62, 0.72, 0.88) * limb * 0.18 * night_k;
+		col += vec3(0.42, 0.55, 0.78) * halo * 0.22 * night_k;
+		col += vec3(0.14, 0.22, 0.38) * wide * 0.12 * night_k;
+
+		// Cells are a few degrees wide so a pinprick survives the radiance bake.
+		float az = atan(dir.x, dir.z);
+		float elev = asin(clamp(up, -1.0, 1.0));
+		vec2 cell = vec2(az * 16.0, elev * 22.0);
+		vec2 id = floor(cell);
+		vec2 f = fract(cell) - 0.5;
+		float h = hash12(id);
+		float on = step(0.90, h);
+		vec2 jit = vec2(hash12(id + 17.0), hash12(id + 41.0)) - 0.5;
+		vec2 dlt = f - jit * 0.55;
+		float rd = length(dlt);
+		float mag = hash12(id + 5.0);
+		float core = smoothstep(0.20, 0.02, rd) * on;
+		float pin = smoothstep(0.07, 0.0, rd) * on;
+		float bright = step(0.45, mag);
+		float spike = (smoothstep(0.03, 0.0, abs(dlt.x)) + smoothstep(0.03, 0.0, abs(dlt.y)));
+		spike *= smoothstep(0.22, 0.04, rd) * on * bright;
+		float elev_fade = smoothstep(0.05, 0.14, up);
+		float moon_mask = 1.0 - smoothstep(0.992, 0.998, md);
+		vec3 star_col = mix(vec3(0.82, 0.90, 1.0), vec3(1.0, 0.95, 0.86), step(0.58, hash12(id + 9.0)));
+		float tw = 0.55 + 0.45 * mag;
+		col += star_col * (pin * 0.85 + core * 0.28 + spike * 0.20) * tw * night_k * elev_fade * moon_mask;
+	}
+
 	if (up < 0.0) {
 		vec3 gnd = mix(vec3(0.55, 0.70, 0.72), vec3(0.04, 0.06, 0.10), night_k);
 		col = mix(hor, gnd, clamp(-up * 1.8, 0.0, 1.0));

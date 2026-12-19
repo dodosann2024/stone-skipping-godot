@@ -293,14 +293,16 @@ static func pebble_mat(wet: bool = false) -> StandardMaterial3D:
 
 static func _make_pebble(wet: bool) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	# A flat grey-brown stone. Emission and rim on the compatibility renderer
-	# blew the in-hand pebble out into a white disc.
+	# The mesh carries a pale rim in its vertex colors. A material rim on the
+	# compatibility renderer blew the in-hand pebble out into a white disc.
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	if wet:
-		mat.albedo_color = Color(0.28, 0.27, 0.25)
+		mat.albedo_color = Color(0.70, 0.74, 0.78)
 		mat.roughness = 0.42
 	else:
-		mat.albedo_color = Color(0.40, 0.37, 0.33)
-		mat.roughness = 0.78
+		mat.albedo_color = Color(1.0, 1.0, 1.0)
+		mat.roughness = 0.9
 	mat.metallic = 0.0
 	mat.emission_enabled = false
 	mat.rim_enabled = false
