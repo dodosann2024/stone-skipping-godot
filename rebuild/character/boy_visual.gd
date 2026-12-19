@@ -5,6 +5,7 @@ extends Node3D
 const _SideArm = preload("res://character/side_arm.gd")
 const _RestPose = preload("res://character/rest_pose.gd")
 const _ClipAuthor = preload("res://character/clip_author.gd")
+const _ThrowClips = preload("res://character/throw_clips.gd")
 const _Posture = preload("res://character/posture.gd")
 
 var anim: AnimationPlayer
@@ -60,6 +61,7 @@ func _ready() -> void:
 	if anim != null:
 		_pick_names()
 		_ClipAuthor.build(anim)
+		_ThrowClips.build(anim, skel)
 		anim.play(clip_idle)
 
 
@@ -114,14 +116,21 @@ func hold_speed() -> void:
 
 
 func note_action(busy: bool, crouch_on: bool, gait_speed: float) -> void:
+	var throwing: bool = arm != null and arm.playing
+	var stance: bool = arm != null and arm.armed
+	var lying: bool = rest != null and str(rest.mode) != ""
 	if posture != null:
-		var throwing: bool = arm != null and arm.playing
-		var stance: bool = arm != null and arm.armed
-		var lying: bool = rest != null and str(rest.mode) != ""
 		posture.blocked = busy or throwing or lying or stance
 		posture.crouch_want = crouch_on and not posture.blocked
 		posture.gait = clampf(gait_speed / Constants.WALK_SPEED, 0.0, 1.6)
-	var stance_on: bool = arm != null and (arm.playing or arm.armed)
+	var stance_on: bool = throwing or stance
+	if ik != null:
+		ik.clip_ground = stance_on
+		if stance_on:
+			ik.heel_lift = 0.0
+			ik.pelvis_nudge = Vector3.ZERO
+			ik.plant_nudge[0] = Vector3.ZERO
+			ik.plant_nudge[1] = Vector3.ZERO
 	if ik == null or busy:
 		return
 	if stance_on:
@@ -132,6 +141,8 @@ func note_action(busy: bool, crouch_on: bool, gait_speed: float) -> void:
 
 func set_speed(speed: float) -> void:
 	if anim == null or holding:
+		return
+	if arm != null and (arm.playing or arm.armed):
 		return
 	var clip := clip_idle
 	var scale := 1.0
@@ -146,6 +157,49 @@ func set_speed(speed: float) -> void:
 		anim.play(clip, _blend_from_current(blend))
 		_clip = clip
 	anim.speed_scale = scale
+
+
+func sync_throw_clip() -> void:
+	if arm == null or anim == null:
+		return
+	if arm.hold and arm.playing:
+		return
+	if arm.playing:
+		_play_throw_named("throw_crouch" if arm.crouch else "throw_stand", 0.1, false)
+		return
+	if arm.armed:
+		_play_throw_named("throw_crouch_ready" if arm.crouch else "throw_stand_ready", 0.16, true)
+		return
+	if _is_throw_clip():
+		holding = false
+
+
+func hold_throw_phase(crouch_on: bool, t: float) -> void:
+	_play_throw_named("throw_crouch" if crouch_on else "throw_stand", 0.0, false)
+	if anim == null:
+		return
+	anim.seek(clampf(t, 0.0, 1.4), true)
+	anim.pause()
+
+
+func _play_throw_named(suffix: String, blend: float, looping: bool) -> void:
+	var name := find_clip(suffix)
+	if name == "" or anim == null:
+		return
+	var clip := anim.get_animation(name)
+	if clip != null:
+		clip.loop_mode = Animation.LOOP_LINEAR if looping else Animation.LOOP_NONE
+	if arm != null and str(_clip) == name and (anim.is_playing() or arm.hold or arm.playing):
+		return
+	holding = true
+	anim.play(name, _blend_from_current(blend))
+	anim.speed_scale = 1.0
+	_clip = name
+
+
+func _is_throw_clip() -> bool:
+	var s := str(_clip)
+	return s.contains("throw_crouch") or s.contains("throw_stand")
 
 
 func find_clip(suffix: String) -> String:

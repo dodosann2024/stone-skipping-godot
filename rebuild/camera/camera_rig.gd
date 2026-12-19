@@ -201,10 +201,14 @@ func _process(delta: float) -> void:
 			pos += kick_fwd * (0.10 * k)
 			look += kick_fwd * (0.14 * k)
 			look = _clamp_view_pitch(pos, look)
-		if framing == "throw" and not _throw_noted and _throw_w > 0.92:
+		if _sea_eye() and not _throw_noted and _throw_w > 0.92:
 			var flat := Vector3(look.x - pos.x, 0.0, look.z - pos.z)
 			var view_pitch := atan2(pos.y - look.y, maxf(flat.length(), 0.01))
-			print("THROW_PITCH deg=%.1f" % rad_to_deg(view_pitch))
+			var vp := get_viewport().get_visible_rect().size
+			var screen := cam.unproject_position(chest)
+			var xfrac := screen.x / maxf(vp.x, 1.0)
+			var yfrac := screen.y / maxf(vp.y, 1.0)
+			print("THROW_PITCH deg=%.1f dist=%.2f xfrac=%.2f yfrac=%.2f cam=%.2f %.2f %.2f" % [rad_to_deg(view_pitch), pos.distance_to(chest), xfrac, yfrac, pos.x, pos.y, pos.z])
 			_throw_noted = true
 	else:
 		_throw_noted = false
@@ -229,15 +233,20 @@ func _sea_eye() -> bool:
 
 
 func _throw_frame(chest: Vector3) -> Array:
-	# Behind his back, far enough that the portrait frame holds his whole body
-	# and the water in front of him. About 8° down. The pier clearance pull
-	# used to drag this eye into his shirt, so this pose is not pulled in.
+	# Rear-right 3/4, over the throwing shoulder. Close enough that the sidearm
+	# reads, and offset so the boy sits left of centre with the skip lane open
+	# ahead of his right hand, clear of the right-hand rail.
 	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
-	# A short step to his right, still behind him, so the skip lane is not hidden by his back.
-	var right := Vector3(-fwd.z, 0.0, fwd.x)
-	# Look a little to his left so his body sits right of the aim panel.
-	var pos := chest - fwd * 4.55 + right * 0.38 + Vector3(0.0, 0.98, 0.0)
-	var look := chest + fwd * 11.2 - right * 1.45 + Vector3(0.0, -1.42, 0.0)
+	# Character right. Facing -Z, that is -X, the throwing side.
+	var right := Vector3(fwd.z, 0.0, -fwd.x)
+	var ang := deg_to_rad(34.0)
+	var dist := 3.05
+	var back := -fwd * cos(ang) + right * sin(ang)
+	var pos := chest + back * dist + Vector3(0.0, 0.55, 0.0)
+	# Look just past the boy, a little to his throwing side, so he sits left of
+	# centre and the skip lane stays in the frame. A far look point slides him
+	# out of the narrow portrait view.
+	var look := chest + fwd * 1.35 - right * 1.15 + Vector3(0.0, -0.22, 0.0)
 	look = _clamp_view_pitch(pos, look)
 	return [pos, look]
 

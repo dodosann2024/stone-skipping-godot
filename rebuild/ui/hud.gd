@@ -728,6 +728,9 @@ func _button(text: String, pos: Vector2) -> Button:
 	b.custom_minimum_size = Vector2(124, 44)
 	b.add_theme_font_size_override("font_size", 16)
 	b.add_theme_color_override("font_color", Color(0.12, 0.28, 0.42))
+	# Disabled rail text stays dark. A washed default grey hides 打水漂 on the pale button.
+	b.add_theme_color_override("font_disabled_color", Color(0.14, 0.27, 0.38, 1.0))
+	b.add_theme_color_override("font_hover_color", Color(0.08, 0.22, 0.34))
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.86, 0.94, 0.98, 0.92)
 	box.border_color = Color(0.35, 0.62, 0.82)
@@ -740,6 +743,10 @@ func _button(text: String, pos: Vector2) -> Button:
 	hover.bg_color = Color(0.95, 0.98, 1.0)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)
+	var off := box.duplicate() as StyleBoxFlat
+	off.bg_color = Color(0.74, 0.82, 0.86, 0.94)
+	off.border_color = Color(0.28, 0.46, 0.58)
+	b.add_theme_stylebox_override("disabled", off)
 	if _font != null:
 		b.add_theme_font_override("font", _font)
 	add_child(b)

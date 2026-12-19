@@ -446,6 +446,7 @@ func _gallery() -> void:
 	# Stills land on the four poses: deep load, the lagging whip, release, follow.
 	var phase_at := {"ready": 0.0, "windup": 0.36, "whip": 0.48, "release": 0.58, "follow": 0.82}
 	player.boy.arm.phase = float(phase_at.get(key, 0.0))
+	player.boy.hold_throw_phase(player.boy.arm.crouch, player.boy.arm.phase)
 	if rig == null:
 		return
 	if eye == "side":
@@ -461,6 +462,7 @@ func _prompts(delta: float) -> void:
 	var busy := _sitting or _throwing
 	# Stay on screen through the throw. v43 kept 打水漂 and 半蹲 up while the stone flew.
 	hud.throw_btn.visible = on_tee and not _sitting
+	hud.throw_btn.disabled = _throwing
 	hud.pose_btn.visible = on_tee and not _sitting
 	# Visible while he is standing or crouched on the tee, ready to throw.
 	# Hidden only for the windup and the flight. Walking keeps the 30–40° eye.
@@ -486,6 +488,7 @@ func _prompts(delta: float) -> void:
 		player.boy.arm.armed = _aiming
 		if _aiming:
 			player.boy.arm.crouch = _crouch
+		player.boy.sync_throw_clip()
 	if on_tee and not _hud_laid_out and hud.has_method("log_layout"):
 		_hud_laid_out = true
 		hud.log_layout()
@@ -905,6 +908,7 @@ func _throw() -> void:
 		player.face_yaw, 1 if _crouch else 0, hud.aim_yaw_deg(), hud.aim_elev_deg(), hud.aim_power(),
 	])
 	player.boy.arm.start(_crouch)
+	player.boy.sync_throw_clip()
 
 
 func _on_release(origin: Vector3, velocity: Vector3) -> void:
@@ -1442,6 +1446,11 @@ func _pose_shot() -> void:
 	rig.cam.fov = 48.0
 	var cam: Camera3D = rig.cam
 	var tee := Vector3(0.0, Constants.DECK_Y, ends.y + 1.3)
+	if name == "v63cap":
+		await _v63_capture(tee)
+		print("V63_CAP done")
+		get_tree().quit()
+		return
 	if name == "near":
 		_put(tee, 0.0)
 		fader.enabled = true
@@ -1593,6 +1602,9 @@ func _pose_shot() -> void:
 			"throw_s4": 0.60, "throw_s5": 0.72, "throw_s6": 0.84, "throw_s7": 0.96,
 		}
 		player.boy.arm.phase = float(phases.get(name, 0.48))
+		player.boy.hold_throw_phase(player.boy.arm.crouch, player.boy.arm.phase)
+		if player.boy.ik != null:
+			player.boy.ik.clip_ground = true
 		for _i in 6:
 			await get_tree().process_frame
 		var p := player.global_position
@@ -1614,6 +1626,9 @@ func _pose_shot() -> void:
 		player.boy.arm.hold = true
 		var phases := [0.34, 0.56, 0.64, 0.70, 0.82, 0.96]
 		player.boy.arm.phase = float(phases[mini(step, 5)])
+		player.boy.hold_throw_phase(false, player.boy.arm.phase)
+		if player.boy.ik != null:
+			player.boy.ik.clip_ground = true
 		for _i in 4:
 			await get_tree().process_frame
 		var p := player.global_position
@@ -1711,6 +1726,224 @@ func _pose_shot() -> void:
 	_put(spot, PI)
 	_cam(cam, spot + eye, spot + look)
 	print("SHOT_READY ", name)
+
+
+func _v63_capture(tee: Vector3) -> void:
+	var out := "/agent/repos/stone-skipping-godot/screenshots/v63"
+	DirAccess.make_dir_recursive_absolute(out)
+	_put(tee, 0.0)
+	player.locked = true
+	player.speed = 0.0
+	fader.enabled = false
+	rig.follow = true
+	rig.looking = false
+	rig.hold_pitch = false
+	rig.set_process(true)
+	rig.framing = ""
+	rig.yaw = 0.0
+	rig.pitch = Constants.CAM_PITCH
+	rig.dist = Constants.CAM_DIST
+	await _v63_size(390, 844)
+	await _v63_frames(12)
+	await _v63_save(out, "layout_390x844.png")
+	await _v63_size(430, 932)
+	await _v63_frames(6)
+	await _v63_save(out, "layout_430x932.png")
+	await _v63_size(844, 390)
+	await _v63_frames(6)
+	await _v63_save(out, "layout_844x390.png")
+	await _v63_size(390, 844)
+	if hud != null:
+		hud.dismiss_hints()
+	var phases := {"ready": 0.0, "windup": 0.36, "whip": 0.48, "release": 0.58, "follow": 0.82}
+	var order: Array[String] = ["ready", "windup", "whip", "release", "follow"]
+	for stance in ["crouch", "stand"]:
+		for tag in order:
+			await _v63_pose(stance == "crouch", float(phases[tag]), tag)
+			_v63_apply_throw_cam()
+			await _v63_frames(2)
+			await _v63_save(out, "pose_%s_%s.png" % [stance, tag])
+			rig.framing = "side"
+			rig._throw_w = 0.0
+			await _v63_frames(8)
+			await _v63_save(out, "pose_%s_%s_side.png" % [stance, tag])
+			_v63_zoom(false)
+			await _v63_frames(2)
+			await _v63_save(out, "zoom_%s_%s_rear.png" % [stance, tag])
+			_v63_zoom(true)
+			await _v63_frames(2)
+			await _v63_save(out, "zoom_%s_%s_side.png" % [stance, tag])
+			if OS.get_environment("V63_FAST") == "1" and stance == "crouch" and tag == "follow":
+				return
+	print("V63_POSES saved")
+	await _v63_gameplay(out, tee)
+
+
+func _v63_pose(crouch_on: bool, phase: float, tag: String) -> void:
+	player.boy.arm.playing = true
+	player.boy.arm.hold = true
+	player.boy.arm.armed = false
+	player.boy.arm.crouch = crouch_on
+	player.boy.arm.phase = phase
+	if player.boy.ik != null:
+		player.boy.ik.paused = false
+		player.boy.ik.both_down = true
+		player.boy.ik.contact_y = Constants.DECK_Y
+		player.boy.ik.clip_ground = true
+		player.boy.ik.pose_audit = tag
+	player.boy.hold_throw_phase(crouch_on, phase)
+	await _v63_frames(3)
+
+
+func _v63_apply_throw_cam() -> void:
+	rig.set_process(false)
+	rig.framing = "throw"
+	var chest: Vector3 = rig._chest()
+	var hero: Array = rig._throw_frame(chest)
+	var pos: Vector3 = hero[0]
+	var look: Vector3 = hero[1]
+	rig.cam.position = Vector3.ZERO
+	rig.cam.rotation = Vector3.ZERO
+	rig.cam.fov = 56.0
+	rig.global_position = pos
+	rig.look_at(look, Vector3.UP)
+	var vp := get_viewport().get_visible_rect().size
+	var screen := rig.cam.unproject_position(chest)
+	print("FRAME chest=%.2f %.2f %.2f cam=%.2f %.2f %.2f look=%.2f %.2f %.2f screen=%.2f %.2f" % [
+		chest.x, chest.y, chest.z, pos.x, pos.y, pos.z, look.x, look.y, look.z,
+		screen.x / maxf(vp.x, 1.0), screen.y / maxf(vp.y, 1.0),
+	])
+
+
+func _v63_zoom(side: bool) -> void:
+	rig.set_process(false)
+	var yaw := player.face_yaw
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var right := Vector3(fwd.z, 0.0, -fwd.x)
+	var chest := player.global_position + Vector3(0.0, 0.78, 0.0)
+	var pos: Vector3
+	var look: Vector3
+	if side:
+		pos = chest - fwd * 0.55 + right * 2.15 + Vector3(0.0, 0.28, 0.0)
+		look = chest + fwd * 0.05 + Vector3(0.0, -0.12, 0.0)
+	else:
+		var ang := deg_to_rad(34.0)
+		pos = chest + (-fwd * cos(ang) + right * sin(ang)) * 1.85 + Vector3(0.0, 0.42, 0.0)
+		look = chest + fwd * 0.35 + right * 0.12 + Vector3(0.0, -0.08, 0.0)
+	rig.global_position = pos
+	rig.look_at(look, Vector3.UP)
+	if rig.cam != null:
+		rig.cam.fov = 40.0
+
+
+func _v63_gameplay(out: String, tee: Vector3) -> void:
+	# Crouch aim, the real throw camera, buttons still up.
+	_put(tee, 0.0)
+	_crouch = true
+	_throwing = false
+	player.locked = false
+	player.boy.arm.hold = false
+	player.boy.arm.playing = false
+	player.boy.arm.armed = true
+	player.boy.arm.crouch = true
+	player.boy.sync_throw_clip()
+	if player.boy.ik != null:
+		player.boy.ik.clip_ground = true
+		player.boy.ik.both_down = true
+		player.boy.ik.contact_y = Constants.DECK_Y
+	rig.set_process(true)
+	rig.framing = "aim"
+	rig._throw_w = 1.0
+	await _v63_frames(10)
+	await _v63_save(out, "14b_crouch.png")
+	# Daytime pier walk.
+	player.boy.arm.armed = false
+	player.boy.holding = false
+	player.boy.sync_throw_clip()
+	rig.framing = ""
+	rig._throw_w = 0.0
+	rig.yaw = PI
+	player.locked = false
+	var walk_at := Vector3(0.15, Constants.DECK_Y, IslandData.dock_ends().y + 6.0)
+	_put(walk_at, PI)
+	joy.value = Vector2(0, -1)
+	player.stick = joy.value
+	await _v63_frames(36)
+	await _v63_save(out, "14d_stick.png")
+	joy.value = Vector2.ZERO
+	player.stick = Vector2.ZERO
+	await _v63_frames(10)
+	await _v63_save(out, "14d_stick_land.png")
+	# Live crouch throw. Follow-through, a skip, then the result pill.
+	_put(tee, 0.0)
+	_crouch = true
+	player.locked = false
+	_throw()
+	var saw_follow := false
+	var saw_chain := false
+	for _i in 900:
+		await get_tree().process_frame
+		var phase := 0.0
+		if player.boy != null and player.boy.arm != null:
+			phase = player.boy.arm.phase
+		if not saw_follow and phase >= 0.80 and phase < 1.2:
+			saw_follow = true
+			await _v63_save(out, "16_rapid.png")
+		var flying := _stone != null and is_instance_valid(_stone)
+		if not saw_chain and flying and _stone.skips >= 2:
+			saw_chain = true
+			await _v63_save(out, "16_chain.png")
+		if _banner_result:
+			await _v63_frames(4)
+			await _v63_save(out, "16_result.png")
+			break
+	_crouch = false
+	_throwing = false
+	player.locked = false
+	_put(tee, 0.0)
+	_throw()
+	for _i in 900:
+		await get_tree().process_frame
+		if _banner_result:
+			break
+	# Meadow frame with the debug counter on.
+	dbg.on = true
+	dbg.visible = true
+	player.boy.arm.playing = false
+	player.boy.arm.armed = false
+	player.boy.holding = false
+	player.locked = true
+	rig.framing = ""
+	rig._throw_w = 0.0
+	var meadow := Vector3(3.2, 0.0, 2.2)
+	var gy: float = ground.height(meadow.x, meadow.z)
+	if gy > -2.0:
+		meadow.y = gy
+	_put(meadow, 0.4)
+	rig.yaw = 0.4
+	rig.pitch = Constants.CAM_PITCH
+	rig.dist = 6.4
+	rig.set_process(true)
+	await _v63_frames(20)
+	await _v63_save(out, "meadow_prim.png")
+
+
+func _v63_frames(n: int) -> void:
+	for _i in n:
+		await get_tree().process_frame
+
+
+func _v63_save(dir: String, file: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var err := img.save_png(dir.path_join(file))
+	print("V63_SAVE %s %dx%d err=%d" % [file, img.get_width(), img.get_height(), err])
+
+
+func _v63_size(w: int, h: int) -> void:
+	DisplayServer.window_set_size(Vector2i(w, h))
+	get_tree().root.size = Vector2i(w, h)
+	await _v63_frames(3)
 
 
 func _seat_named(node_name: String) -> Fadable:
