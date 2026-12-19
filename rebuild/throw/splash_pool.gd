@@ -93,13 +93,16 @@ func _spawn(pool: Array[MeshInstance3D], cursor: int, offset: int, count: int, a
 	node.visible = true
 	# A crouch chain is about 3 s from the first bounce to the sixth.
 	# Ripples have to still be on the water when the later shots are taken.
-	var life := 5.4
+	# About 1.85 s. A crouch skip is a little under half a second, so three
+	# or four rings stay on the water and the older ones fade instead of
+	# stacking into a sheet.
+	var life := 1.85
 	if kind == "plume":
 		life = 1.25 if not plunk else 0.55
 	elif kind == "dash":
 		life = 3.2 if not plunk else 1.2
 	elif plunk:
-		life = 2.4
+		life = 1.70
 	node.set_meta("life", life)
 	node.set_meta("born", life)
 	node.set_meta("pin", true)
@@ -135,7 +138,11 @@ func _step(node: MeshInstance3D, delta: float) -> void:
 		var kind := str(node.get_meta("kind", ""))
 		var hold := 1.0 - smoothstep(0.78, 1.0, u)
 		var peak := 0.92
-		if kind == "plume":
+		if kind == "ripple":
+			# Gentle fade across the life. The newest ring stays crisp.
+			hold = 1.0 - smoothstep(0.28, 1.0, u)
+			peak = 0.64
+		elif kind == "plume":
 			hold = 1.0 - smoothstep(0.18, 0.9, u)
 			peak = 0.9
 		elif kind == "dash":
@@ -227,7 +234,10 @@ func _readable_radial(at: Vector3, radial: float, size: float) -> float:
 	# tall. The cap stays under half the late-bounce spacing so neighbors
 	# remain separate lines, not one white lens.
 	var cam := get_viewport().get_camera_3d()
-	var cap := lerpf(0.7, 1.15, clampf(size, 0.0, 1.0))
+	# The follow camera looks straight at the rings. The old cap filled the
+	# portrait. Stay under half the late-bounce gap so the chain stays a
+	# dotted path of separate rings.
+	var cap := lerpf(0.30, 0.48, clampf(size, 0.0, 1.0))
 	if cam == null:
 		return minf(radial, cap)
 	var dist := maxf(cam.global_position.distance_to(at), 4.0)
@@ -238,8 +248,8 @@ func _readable_radial(at: Vector3, radial: float, size: float) -> float:
 		vp_h = 844.0
 	var px_per_rad := vp_h / maxf(deg_to_rad(cam.fov), 0.2)
 	var minor := (2.0 * radial * sin_d / dist) * px_per_rad
-	if minor < 11.0:
-		radial = minf(cap, radial * 11.0 / maxf(minor, 0.4))
+	if minor < 7.0:
+		radial = minf(cap, radial * 7.0 / maxf(minor, 0.4))
 	return minf(radial, cap)
 
 
@@ -248,8 +258,8 @@ func _ripple_mesh() -> ArrayMesh:
 	# a filled lens and the next bounce disappears into it.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_soft_band(st, 0.50, 0.62, 0.22)
-	_soft_band(st, 0.84, 1.0, 0.9)
+	_soft_band(st, 0.54, 0.64, 0.16)
+	_soft_band(st, 0.88, 1.0, 0.92)
 	return st.commit()
 
 

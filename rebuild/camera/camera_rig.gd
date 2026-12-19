@@ -31,6 +31,16 @@ var release_kick := 0.0
 var _still := 0.0
 var _ray: PhysicsRayQueryParameters3D
 var _point: PhysicsPointQueryParameters3D
+# Stone-follow pan. The eye stays on the throw frame. Only the look moves,
+# and only after the stone has left the hand.
+var stone_at := Vector3.ZERO
+var stone_live := false
+var _look_s := Vector3.ZERO
+var _look_v := Vector3.ZERO
+var _look_on := false
+var _base_look := Vector3.ZERO
+var _pan_noted := false
+var _panning := false
 
 
 func _ready() -> void:
@@ -201,6 +211,7 @@ func _process(delta: float) -> void:
 			pos += kick_fwd * (0.10 * k)
 			look += kick_fwd * (0.14 * k)
 			look = _clamp_view_pitch(pos, look)
+		look = _pan_look(pos, look, delta)
 		if _sea_eye() and not _throw_noted and _throw_w > 0.92:
 			var flat := Vector3(look.x - pos.x, 0.0, look.z - pos.z)
 			var view_pitch := atan2(pos.y - look.y, maxf(flat.length(), 0.01))
@@ -212,6 +223,9 @@ func _process(delta: float) -> void:
 			_throw_noted = true
 	else:
 		_throw_noted = false
+		_look_on = false
+		_panning = false
+		_pan_noted = false
 	# The Camera3D stays at the rig origin. A leftover local offset is how the
 	# eye ended up inside the hat.
 	cam.position = Vector3.ZERO
@@ -228,8 +242,98 @@ func note_release() -> void:
 	release_kick = 1.0
 
 
+func note_stone(at: Vector3, live: bool) -> void:
+	stone_at = at
+	stone_live = live
+
+
+func pan_home() -> bool:
+	if not _look_on:
+		return true
+	return _look_s.distance_to(_base_look) < 0.18 and _look_v.length() < 0.45
+
+
 func _sea_eye() -> bool:
 	return framing == "throw" or framing == "aim"
+
+
+func _pan_look(eye: Vector3, base_look: Vector3, delta: float) -> Vector3:
+	# 固定视角 holds the ready frame. 跟随 / free follow is the only mode that
+	# pans. A finger on the glass owns the look until it lifts.
+	_base_look = base_look
+	var tracking := stone_live and follow and not looking and _sea_eye()
+	var goal := base_look
+	if tracking:
+		goal = _skip_look(eye, stone_at)
+	# Ready through follow-through keep the exact throw look. The spring
+	# starts only once the stone is skipping, and it is the only thing that
+	# glides the look home afterwards. The blend into the throw frame must
+	# not be mistaken for a pan, or a slow frame leaves the ready look behind.
+	if tracking:
+		_panning = true
+	if not _panning:
+		_look_s = base_look
+		_look_v = Vector3.ZERO
+		_look_on = true
+		return base_look
+	if not tracking and pan_home():
+		_panning = false
+		_look_s = base_look
+		_look_v = Vector3.ZERO
+		return base_look
+	if not _look_on:
+		_look_s = base_look
+		_look_v = Vector3.ZERO
+		_look_on = true
+	var stepped: Array = _crit_damp(_look_s, _look_v, goal, 3.4, delta)
+	_look_s = stepped[0]
+	_look_v = stepped[1]
+	var look := _clamp_view_pitch(eye, _look_s)
+	if tracking and not _pan_noted and _look_s.distance_to(base_look) > 0.8:
+		var flat := Vector3(look.x - eye.x, 0.0, look.z - eye.z)
+		var view_pitch := atan2(eye.y - look.y, maxf(flat.length(), 0.01))
+		var screen := cam.unproject_position(stone_at)
+		var vp := get_viewport().get_visible_rect().size
+		print("SKIP_PAN pitch=%.1f stone=%.2f %.2f eye=%.2f %.2f %.2f" % [
+			rad_to_deg(view_pitch), screen.x / maxf(vp.x, 1.0), screen.y / maxf(vp.y, 1.0),
+			eye.x, eye.y, eye.z,
+		])
+		_pan_noted = true
+	if not stone_live:
+		_pan_noted = false
+	return look
+
+
+func _skip_look(eye: Vector3, stone: Vector3) -> Vector3:
+	# Aim a little short of the stone and a little to his left, so the live
+	# ring sits in the center-right of the open water and the older rings
+	# trail back through the portrait instead of walking off the right edge.
+	var water := Vector3(stone.x, 0.08, stone.z)
+	var span := eye.distance_to(water)
+	# Look at the stone itself. Aiming short of it pushes the live ring up
+	# into the horizon, where the later bounces collapse into one sheet.
+	var aim := water
+	var fwd := Vector3(-sin(player.face_yaw), 0.0, -cos(player.face_yaw))
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	aim -= right * clampf(span * 0.040, 0.18, 1.15)
+	# A touch lower than the stone so the chain sits in the open water
+	# instead of riding the horizon. Pitch stays inside 5–12°.
+	aim.y -= 0.62
+	return _clamp_view_pitch(eye, aim)
+
+
+func _crit_damp(cur: Vector3, vel: Vector3, goal: Vector3, omega: float, dt: float) -> Array:
+	# Exact critically damped step, in short slices so a slow web frame cannot whip.
+	var left := minf(dt, 0.16)
+	while left > 0.0001:
+		var h := minf(left, 0.02)
+		var x := cur - goal
+		var e := exp(-omega * h)
+		var b := vel + x * omega
+		cur = goal + (x + b * h) * e
+		vel = (vel - b * omega * h) * e
+		left -= h
+	return [cur, vel]
 
 
 func _throw_frame(chest: Vector3) -> Array:

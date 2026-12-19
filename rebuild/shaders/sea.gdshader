@@ -102,11 +102,13 @@ float _skip_mark(vec2 p, vec2 at, float cam) {
 	// World ellipses collapse to a sliver at 10°. Size the knot in pixels so
 	// each bounce stays a few pixels of glint, and still smaller than the gap.
 	vec2 d = p - at;
-	float px = max(length(dFdx(p)), length(dFdy(p)));
-	float r = length(d) / max(px, 0.0015);
-	float bead = smoothstep(7.5, 2.4, r);
-	float ring = smoothstep(1.6, 0.15, abs(r - 11.0));
-	return max(bead, ring * 0.9);
+	// A horizon pixel covers metres of water. Uncapped, the 11 px knot
+	// inflates into a white sheet once the follow camera looks down the lane.
+	float px = clamp(max(length(dFdx(p)), length(dFdy(p))), 0.012, 0.05);
+	float r = length(d) / px;
+	float bead = smoothstep(5.2, 1.6, r);
+	float ring = smoothstep(1.25, 0.12, abs(r - 7.0));
+	return max(bead, ring * 0.85);
 }
 
 vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col, float cam, inout float mk) {
@@ -114,12 +116,14 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col, float cam, inout float mk) {
 		return col;
 	}
 	float age = t - r.z;
-	if (age < 0.0 || age > 3.6) {
+	// About 1.9 s. The follow camera looks straight at the chain, so a ring
+	// that keeps growing for 3 s joins the next bounce into a white sheet.
+	if (age < 0.0 || age > 1.95) {
 		return col;
 	}
 	float dist = length(p - r.xy);
-	float rad = 0.28 + age * 0.85;
-	float fade = pow(1.0 - smoothstep(0.12, 3.2, age), 1.05);
+	float rad = 0.16 + min(age, 1.45) * 0.26;
+	float fade = pow(1.0 - smoothstep(0.16, 1.80, age), 1.05);
 	float w = max(_px(cam) * 0.85, 0.07);
 	// A thin crest only. The middle of the ring stays the deep water.
 	float crest = exp(-pow((dist - rad) / w, 2.0)) * fade;
@@ -127,7 +131,7 @@ vec3 ripple_at(vec4 r, vec2 p, float t, vec3 col, float cam, inout float mk) {
 	// Albedo is lit, so a white mix comes out pale blue. mk is added as emission.
 	float mark = clamp(max(crest, bead), 0.0, 1.0);
 	mk = max(mk, mark);
-	return mix(col, vec3(0.99, 1.0, 1.0), mark * 0.92);
+	return mix(col, vec3(0.99, 1.0, 1.0), mark * 0.62);
 }
 
 vec3 _foam_seg(vec2 p, vec2 a, vec2 b, float age, vec3 col, float cam) {
@@ -160,14 +164,14 @@ vec3 _point_wake(vec2 p, vec4 a, vec4 d, float t, vec3 col, float cam, inout flo
 	float age = t - a.z;
 	float fade = pow(1.0 - smoothstep(0.05, 4.0, age), 1.02);
 	// One small ring. Kept well under the 4–6 m gap so bounces stay separate.
-	float rad = 0.42 + age * 0.72;
+	float rad = 0.20 + min(age, 1.40) * 0.22;
 	float dist = length(p - a.xy);
 	float w = max(_px(cam) * 0.45, 0.045);
 	float knot = _skip_mark(p, a.xy, cam) * fade;
 	float ring = exp(-pow((dist - rad) / max(w, 0.06), 2.0)) * fade;
 	float mark = clamp(max(knot, ring), 0.0, 1.0);
 	mk = max(mk, mark);
-	return mix(col, vec3(0.98, 1.0, 1.0), mark * 0.9);
+	return mix(col, vec3(0.98, 1.0, 1.0), mark * 0.55);
 }
 
 vec3 _join(vec2 p, float t, vec3 col, vec4 a, vec4 b, float cam) {
@@ -369,5 +373,5 @@ void fragment() {
 	// Daylight multiplies albedo, which turned the skip crests pale blue.
 	// Emission keeps each knot a crisp glint. Night path is unchanged.
 	EMISSION = (vec3(0.34, 0.46, 0.66) * sheen * 0.48 + vec3(0.40, 0.54, 0.76) * path * 0.42) * night_k;
-	EMISSION += vec3(0.82, 0.93, 1.0) * skip_mk * 1.45;
+	EMISSION += vec3(0.82, 0.93, 1.0) * skip_mk * 0.88;
 }
