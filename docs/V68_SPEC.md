@@ -1,23 +1,53 @@
 # 海岛打水漂 · v68
 
-Cut from v67. `docs/index.html` stays on v35. No new gameplay. Do not retune launch speeds, release phase 0.58, walk speeds, or the route soles. Do not decimate `boy_flateyes`. Do not turn VRAM compression or threads on. Heaviest `vis_prim` stays under 93,000. Chinese UI stays `missing=0`. Do not turn the runtime 2-bone solver back on.
+Branch `cursor/v68-mocap-throw-retarget-b335`, cut from main after merged v67 / PR #69. `docs/index.html` stays on v35. Trial build is `docs/game_v68/game_v68.html`. No new gameplay. Not merged.
 
 「耐玩度要达到3A制作水准，操作细节和画面要细到离谱。新的版本做完要把这个要求放到下一个版本的要求中。直到达到这个水准。」
 
 「打水漂的游戏制作标准我给你一个参考对象。要做到怪物猎人的游戏水准。塞尔达传说旷野之息的流畅度。」
 
-v67 is not that game. The bar above is unchanged.
+The first sentence stays the standing bar for play, controls and picture. The second sets the references: Monster Hunter for how specific the picture and the animation have to be, Breath of the Wild for how the walk, the stick and the camera have to feel. Both sentences go into the next version's spec, unchanged, until the game is actually there.
 
-## What v67 measured, and what it did not
+v68 is not that game. This pass retires the hand-guessed throw Eulers. The four throw clips are a rest-pose quaternion retarget of CMU `124_13.bvh` onto `mixamorig_*`, baked at 60 fps into `rebuild/character/throw_mocap.res`. These stills are from this machine, not from an iPhone.
 
-SwiftShader, 390×844, this machine: web route p50 median 132.93 ms. Highest web `vis_prim` 83,600. Meadow frame 83,882. Route `in_1cm=100.0`, `skate_max_cm=0.00`, `walk_skate_cm=0.00`. Walk camera on the pier passes 35°. Throw camera 32° on the true right, 3.03 m, 10.1° down, chest at 40% of the portrait. Native crouch 7 skips / 31.42 m. Native stand on the shipped stills 8 skips / 35.98 m. An earlier run of the same speeds printed 36.20 m. The web determinism line is still 7 / 30.83 m. Glyphs `missing=0`.
+## What was measured
 
-The throw is still `throw_crouch`, `throw_crouch_ready`, `throw_stand` and `throw_stand_ready` on the `AnimationPlayer`, 60 keys a second, 1.40 s. `side_arm.gd` only times the clip. The right-rear eye is `Vector3(-fwd.z, 0, fwd.x)`. Do not put it back on `Vector3(fwd.z, 0, -fwd.x)`. Do not start the stone pan before the first bounce, and do not move the throw eye off the tee to chase the stone.
+Same machine. Native capture at 390×844. Web route in headless Chrome with SwiftShader. Walk speeds were not retuned. Launch speeds `(10.4, 0.35)` and `(11.2, 0.45)`, release phase 0.58, and the bounce coefficients were not edited. `boy_flateyes` was not decimated. Web export keeps VRAM compression off and threads off. `side_arm.gd` still returns before `_solve`.
 
-Portrait and landscape pier corners came inside 0.5 m on two loads each. Walkway stops stayed inside 0.5 m of `z=-16`, feet `y=0.77`–`0.78`. A headless native route on this machine still printed a skate around 0.56 cm, and v66 did the same here. The web route is the 0.00 pass. Do not retune walk speed to hide a skate.
+`STONE_DET step=0.00833 slow=7/30.83 mid=7/30.83 fine=7/30.83 match=1`.
 
-`16_chain.png` keeps the boy at about 10% of the portrait width and the skip-4 stone at `x=0.88`. The flight mark is a faint mist arc, peak opacity 0.38, not a white laser. The far crowns are still small near the horizon. Do not grow those rings back into a white sheet, and do not pan before the first bounce. The boy at 10% is the near edge of the 10–18% hold. If a later still crops the hat, ease the pan, do not move the throw eye.
+Glyph check: `checked chars=488 font_glyphs=488 missing=0`.
 
-The night moon is the v66 disc, with a crisp limb and mare. The shader still does not read `TIME`. The stars do not twinkle. If a phone wants motion in them, it has to be done without rebuilding the radiance cubemap every frame.
+The highest native meadow `vis_prim` on the capture that wrote these stills was **83,882**, under 93,000. The web route log did not print a `PROFILE` line on this pass, so there is no new web primitive count.
 
-The web frame is still about 133 ms. That is the gap. The debug overlay still prints `v63`. Leave it unless a phone is confused by it. The next pass should spend itself on frame time, on the far skip marks that still flatten near the horizon, and on whatever the phone still shows as cheap: the hat through the whip, the far water, the feet. Do not add a mode, a menu, or a new throw.
+Route, the full 110 m pass, from the web build:
+
+`ROUTE_DONE m=110.0 stance=3679 in_1cm=100.0 skate_max_cm=0.00 walk_skate_cm=0.00 shin_min=1.00`
+
+A headless native route on this same machine printed `skate_max_cm=0.56`, `walk_skate_cm=0.00`, `in_1cm=100.0`. The web route is the pass that stayed at 0.00.
+
+Walk camera on the pier passes stayed at 35°, inside 30–40°.
+
+Pier harness, portrait 390×844, two fresh loads: all four tee corners came inside 0.5 m (worst 0.35 m, then 0.34 m). A centerline walk then stopped at `z=-16.18`, feet `y=0.78`. Landscape 844×390, two fresh loads: all four tee corners came inside 0.5 m (worst 0.34 m, then 0.37 m). The landscape centerline walk stopped at `z=-16.03`, feet `y=0.78`. A walk that left the tee from the right inland corner stalled at the walkway seam, about `x=1.3`, `z=-26.4`, feet `y=0.74`–`0.75`. The centerline walk is the pass that reached `z=-16`.
+
+Throw camera, the posed frames: `az=32.0 pitch=10.1 dist=3.03` and the chest unprojects at `xfrac=0.40`. Pitch is inside 5–12°.
+
+Native crouch, same speeds: 7 skips / 30.53 m. Native stand: 8 skips / 34.93 m. The release hand is lower than the v67 clip, so the same launch lands a little shorter. The speeds were not edited. `16_result.png` reads `弹跳 7 次 / 30.5 米`.
+
+## Throw
+
+`throw_clips.gd` no longer writes guessed throw Eulers. It parses `124_13.bvh`, builds a Mixamo bind from the boy rest pose, and applies each source bone's world delta in that bind. The throw heading is skeleton `+Z`, which is seaward after the model yaw. Frame 256 is the low coil: the right hand is back beside the hip. Frame 275 is the peak right-wrist speed and the release at phase 0.58. Frame 232 still had the hand up by the head, so it is not the ready frame.
+
+At the ready frame the left shoulder sits seaward of the right shoulder: `lsh z=-28.75`, `rsh z=-28.52`, chest `z=-28.58`. The front audit looks from the sea and sees the side-on coil, the right arm back, and the stone in the hand. The side audit looks from the throwing-arm side. The back audit looks from behind the facing direction.
+
+The crouch clips use the same retarget, then drop the hips 5.5 cm and add a knee and spine bend so the hand stays nearer the boards. That bend is a local offset on the mocap, not a second capture. Knees stay apart.
+
+Fingers curl around the stone and open across the release. The pebble stays on `mixamorig_RightHand` until phase 0.58. Release direction printed `fwd=-0.000 0.000 -1.000`.
+
+`screenshots/v68/audit_front.jpg`, `audit_side.jpg` and `audit_back.jpg` are the five phases from those three sides. `throw_cam_crouch.jpg` and `throw_cam_stand.jpg` are the same phases from the right-rear throw camera.
+
+## What the stills still miss
+
+The ready coil is side-on, the arm is back and low, and the stride opens. The release hand is low, about `y=1.23` on the stand audit, and the arm stays close to the front leg. It is a low sidearm, not a long flat reach over the water. The head turns toward the sea through the whip, so the front audit sees the face while the shoulders finish the throw. The crouch is deeper than the stand and the knees do not pinch, but it is not a separate crouched mocap.
+
+The chain frame still holds the boy at the left edge, `boy=0.11`, with the skip-4 stone at `x=0.88`. The night pier still shows the lantern, the moon and the button `白天`.
